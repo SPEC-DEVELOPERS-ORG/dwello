@@ -17,7 +17,29 @@ Dwello aims to make housing simple for everyone involved:
 
 ## Getting Started
 
-Setup and usage instructions will be added as the project evolves.
+**Stack:** Backend — Node.js, Express, TypeScript, Supabase · Frontend & Dashboard — React, TypeScript, Vite, Tailwind CSS.
+
+Requires Node.js 20+. Each app is independent and has its own `package.json` and `.env`.
+
+```bash
+# 1. Backend (http://localhost:4000, health check: GET /api/health)
+cd backend && cp .env.example .env && npm install && npm run dev
+
+# 2. Frontend (http://localhost:5173)
+cd frontend && cp .env.example .env && npm install && npm run dev
+
+# 3. Dashboard (http://localhost:5174)
+cd dashboard && cp .env.example .env && npm install && npm run dev
+```
+
+| Script              | backend                   | frontend / dashboard        |
+| ------------------- | ------------------------- | --------------------------- |
+| `npm run dev`       | `tsx watch` with reload   | Vite dev server             |
+| `npm run build`     | Compile TS to `dist/`     | Type-check + Vite build     |
+| `npm start` / `npm run preview` | Run compiled server | Preview production build |
+| `npm run typecheck` | `tsc --noEmit`            | `tsc -b`                    |
+
+Supabase credentials live **only** in `backend/.env`; the frontend and dashboard talk to Supabase through the backend's REST API.
 
 ## Maintained by
 
