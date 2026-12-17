@@ -22,7 +22,7 @@ Dwello aims to make housing simple for everyone involved:
 Requires Node.js 20+. Each app is independent and has its own `package.json` and `.env`.
 
 ```bash
-# 1. Backend (http://localhost:4000, health check: GET /api/health)
+# 1. Backend (http://localhost:4000, health check: GET /api/v1/health, API docs: /api/docs)
 cd backend && cp .env.example .env && npm install && npm run dev
 
 # 2. Frontend (http://localhost:5173)
