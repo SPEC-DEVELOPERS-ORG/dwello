@@ -1,3 +1,4 @@
+/// <reference path="./shared/types/express.d.ts" />
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';

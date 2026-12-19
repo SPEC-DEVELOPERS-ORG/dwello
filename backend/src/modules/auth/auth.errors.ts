@@ -19,6 +19,9 @@ export const toAppError = (error: unknown): never => {
       throw AppError.badRequest('Password is too weak');
     case 'email_address_invalid':
       throw AppError.badRequest('Email address is not valid');
+    case 'email_address_not_authorized':
+      // Supabase's built-in email service only sends to team members until custom SMTP is set up.
+      throw new AppError(400, 'EMAIL_NOT_ALLOWED', 'A confirmation email cannot be sent to this address');
     case 'signup_disabled':
       throw AppError.forbidden('Sign up is currently disabled');
     case 'refresh_token_not_found':
