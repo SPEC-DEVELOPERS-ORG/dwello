@@ -30,6 +30,14 @@ export class AppError extends Error {
     return new AppError(403, 'FORBIDDEN', message);
   }
 
+  static accountRemoved() {
+    return new AppError(403, 'ACCOUNT_REMOVED', 'This account has been removed');
+  }
+
+  static tooManyRequests(message = 'Too many requests, please try again later') {
+    return new AppError(429, 'TOO_MANY_REQUESTS', message);
+  }
+
   static notFound(message = 'Resource not found') {
     return new AppError(404, 'NOT_FOUND', message);
   }

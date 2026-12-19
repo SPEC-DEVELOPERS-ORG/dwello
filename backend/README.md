@@ -21,12 +21,37 @@ Uses its own `.env` (copy `.env.example`). Keep secrets out of version control.
   Enabled by default outside production; control with `API_DOCS_ENABLED`.
 - Every error uses one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details": ... } }`
 
+## Authentication
+
+Login is handled by the backend (Supabase Auth behind it); the frontend and dashboard never talk to Supabase.
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `POST /auth/register` | – | Register as `renter` or `owner` (admins are promoted manually) |
+| `POST /auth/login` | – | Email + password → `{ user, session }` |
+| `POST /auth/refresh` | – | Refresh token → new session |
+| `POST /auth/logout` | Bearer | Revoke all sessions of the user |
+| `GET /auth/me` | Bearer | Current user profile |
+
+Clients send `Authorization: Bearer <session.accessToken>`. Removed/banned accounts get `403 ACCOUNT_REMOVED`.
+Register and login are rate-limited (20 requests / 15 min per IP).
+
+Protecting routes in a module:
+
+```ts
+import { requireAuth, requireRole } from '../../shared/auth/middleware.js';
+
+router.post('/', requireAuth, requireRole('owner'), validate({ body: CreateSchema }), controller.create);
+// req.user -> { id, email, fullName, phone, role, isVerified, ... }
+```
+
 ## Folder structure (modules)
 
 ```
 src/
 ├── modules/                 # one folder per feature
 │   ├── index.ts             # mounts every module under /api/v1
+│   ├── auth/                 # register, login, refresh, logout, me
 │   └── health/
 │       ├── health.routes.ts      # URLs + middleware
 │       ├── health.controller.ts  # reads request, sends response
@@ -35,6 +60,7 @@ src/
 │       ├── health.docs.ts        # Swagger path registration
 │       └── index.ts              # module entry point
 ├── shared/                  # code used by all modules
+│   ├── auth/                     # requireAuth, requireRole, profile lookup
 │   ├── errors/AppError.ts        # throw AppError.notFound(), .forbidden(), ...
 │   └── middleware/               # errorHandler, validate (zod)
 ├── docs/                    # OpenAPI registry + Swagger UI
