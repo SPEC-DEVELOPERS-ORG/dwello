@@ -49,6 +49,14 @@ describe('error format', () => {
   });
 });
 
+describe('without Supabase configured', () => {
+  it('auth endpoints return 503 SERVICE_UNAVAILABLE instead of crashing', async () => {
+    const res = await request(app).post('/api/v1/auth/login').send({ email: 'a@example.com', password: 'x' });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+  });
+});
+
 describe('Swagger docs', () => {
   it('serves the OpenAPI document with modules registered', async () => {
     const res = await request(app).get('/api/docs/openapi.json');
