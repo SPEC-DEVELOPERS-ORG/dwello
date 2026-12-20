@@ -47,13 +47,19 @@ export default function App() {
             element={<PlaceholderPage title="Property Details" />}
           />
 
+          {/* Explore Map */}
+          <Route
+            path="/explore-map"
+            element={<PlaceholderPage title="Explore Map" />}
+          />
+
           {/* Landlord pages */}
           <Route
             path="/landlord/properties/new"
             element={<PlaceholderPage title="List Your Property" />}
           />
 
-          {/* Authentication placeholders */}
+          {/* Authentication pages */}
           <Route
             path="/login"
             element={<PlaceholderPage title="Log In" />}
@@ -78,12 +84,6 @@ export default function App() {
           <Route
             path="/help"
             element={<PlaceholderPage title="Help Center" />}
-          />
-
-          {/* Map placeholder */}
-          <Route
-            path="/explore/map"
-            element={<PlaceholderPage title="Explore Map" />}
           />
         </Route>
 

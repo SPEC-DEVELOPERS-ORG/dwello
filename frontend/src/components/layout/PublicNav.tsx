@@ -11,14 +11,14 @@ export function PublicNav() {
         <nav aria-label="Main navigation" className="nav-links">
           <Link to="/">Home</Link>
           <Link to="/properties">Explore properties</Link>
+          <Link className="mobile-map-link" to="/explore-map">
+            Explore map
+          </Link>
           <Link to="/about">About us</Link>
           <Link to="/contact">Contact</Link>
         </nav>
 
         <div className="nav-actions">
-          <Link className="mobile-map-link" to="/explore/map">
-            Explore map
-          </Link>
 
           <Link className="text-button" to="/login">
             Log in
