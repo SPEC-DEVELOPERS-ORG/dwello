@@ -104,6 +104,19 @@ src/
 5. Register the same schemas in `<name>.docs.ts` with `registry.registerPath(...)` so Swagger stays in sync.
 6. Mount the router in `src/modules/index.ts`.
 
+## Continuous integration
+
+[`.github/workflows/backend-ci.yml`](../.github/workflows/backend-ci.yml) runs on every pull request to
+`staging`/`main` that touches `backend/` (and on pushes to those branches):
+`npm ci` → `npm run typecheck` → `npm test` → `npm run build`.
+
+A PR should only be merged when the **Backend CI** check is green. Tests use an in-memory Supabase fake, so CI
+needs no secrets. Run the same checks locally before pushing:
+
+```bash
+npm run typecheck && npm test && npm run build
+```
+
 ## Scripts
 
 | Script | What it does |
