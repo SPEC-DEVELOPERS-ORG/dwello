@@ -36,7 +36,7 @@ Login is handled by the backend (Supabase Auth behind it); the frontend and dash
 Clients send `Authorization: Bearer <session.accessToken>`. Removed/banned accounts get `403 ACCOUNT_REMOVED`.
 Register and login are rate-limited (20 requests / 15 min per IP).
 
-Protecting routes in a module:
+Protecting routes in a module (`optionalAuth` allows anonymous requests but still loads the user when a token is sent):
 
 ```ts
 import { requireAuth, requireRole } from '../../shared/auth/middleware.js';
@@ -45,6 +45,27 @@ router.post('/', requireAuth, requireRole('owner'), validate({ body: CreateSchem
 // req.user -> { id, email, fullName, phone, role, isVerified, ... }
 ```
 
+## Listings (properties)
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /cities` | – | Cities for filters / forms |
+| `GET /properties` | – | Search approved listings: `cityId`, `subCity`, `propertyType`, `minPrice`, `maxPrice`, `minBedrooms`, `furnished`, `sort` (`newest`, `price_asc`, `price_desc`), `page`, `pageSize` |
+| `GET /properties/:id` | optional | Approved listings are public; owners/admins also see unpublished ones |
+| `GET /properties/mine` | owner | My listings, any status (`?status=`) |
+| `POST /properties` | owner | Create a draft |
+| `PATCH /properties/:id` | owner | Edit my listing |
+| `POST /properties/:id/submit` | owner | Send to admin review |
+| `POST /properties/:id/archive` | owner | Hide |
+| `POST /properties/:id/mark-rented` | owner | Active → rented |
+| `DELETE /properties/:id` | owner | Delete a draft |
+
+Lifecycle: `draft → pending_review → active` (admin approval) or `rejected`; owners can archive or mark rented
+and resubmit later. **Changing price, deposit, location or type of an approved listing sends it back to
+review** (`sentBackToReview: true`) so details can't be swapped after approval.
+
+Lists use `{ data: [...], pagination: { page, pageSize, total, totalPages } }` (max `pageSize` 50).
+
 ## Folder structure (modules)
 
 ```
@@ -52,15 +73,20 @@ src/
 ├── modules/                 # one folder per feature
 │   ├── index.ts             # mounts every module under /api/v1
 │   ├── auth/                 # register, login, refresh, logout, me
+│   ├── cities/
+│   ├── properties/           # listings: owner management + public search
 │   └── health/
 │       ├── health.routes.ts      # URLs + middleware
 │       ├── health.controller.ts  # reads request, sends response
-│       ├── health.service.ts     # business logic / Supabase queries
+│       ├── health.service.ts     # business logic
+│       ├── *.repository.ts       # database queries (modules that use the DB)
 │       ├── health.schemas.ts     # zod schemas (validation + Swagger)
 │       ├── health.docs.ts        # Swagger path registration
 │       └── index.ts              # module entry point
 ├── shared/                  # code used by all modules
 │   ├── auth/                     # requireAuth, requireRole, profile lookup
+│   ├── db/errors.ts              # database errors -> API errors
+│   ├── http/pagination.ts        # page/pageSize query + paginated responses
 │   ├── errors/AppError.ts        # throw AppError.notFound(), .forbidden(), ...
 │   └── middleware/               # errorHandler, validate (zod)
 ├── docs/                    # OpenAPI registry + Swagger UI
@@ -73,9 +99,10 @@ src/
 
 1. Create `src/modules/<name>/` following the `health` module.
 2. Define request/response schemas with zod in `<name>.schemas.ts`.
-3. Use them in routes with `validate({ body, query, params })` — parsed data is on `req.validated`.
-4. Register the same schemas in `<name>.docs.ts` with `registry.registerPath(...)` so Swagger stays in sync.
-5. Mount the router in `src/modules/index.ts`.
+3. Put database queries in `<name>.repository.ts` and business rules in `<name>.service.ts`.
+4. Use them in routes with `validate({ body, query, params })` — parsed data is on `req.validated`.
+5. Register the same schemas in `<name>.docs.ts` with `registry.registerPath(...)` so Swagger stays in sync.
+6. Mount the router in `src/modules/index.ts`.
 
 ## Scripts
 

@@ -9,14 +9,8 @@ const readBearerToken = (header: string | undefined): string | null => {
   return scheme?.toLowerCase() === 'bearer' && token ? token : null;
 };
 
-/**
- * Requires a valid Supabase access token (`Authorization: Bearer <token>`).
- * Loads the user's profile into `req.user`; removed/banned accounts are rejected.
- */
-export const requireAuth: RequestHandler = async (req, _res, next) => {
-  const token = readBearerToken(req.headers.authorization);
-  if (!token) throw AppError.unauthorized();
-
+/** Verifies the token and loads the profile into req.user. */
+const authenticate = async (req: Parameters<RequestHandler>[0], token: string) => {
   const { data, error } = await getSupabase().auth.getUser(token);
   if (error || !data.user) throw AppError.unauthorized('Invalid or expired access token');
 
@@ -26,6 +20,26 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
 
   req.user = record.profile;
   req.accessToken = token;
+};
+
+/**
+ * Requires a valid Supabase access token (`Authorization: Bearer <token>`).
+ * Loads the user's profile into `req.user`; removed/banned accounts are rejected.
+ */
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  const token = readBearerToken(req.headers.authorization);
+  if (!token) throw AppError.unauthorized();
+  await authenticate(req, token);
+  next();
+};
+
+/**
+ * Like requireAuth, but anonymous requests are allowed (req.user stays undefined).
+ * A token that is present but invalid is still rejected, so clients notice expiry.
+ */
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
+  const token = readBearerToken(req.headers.authorization);
+  if (token) await authenticate(req, token);
   next();
 };
 
