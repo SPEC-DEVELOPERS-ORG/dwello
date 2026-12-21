@@ -1,14 +1,19 @@
 
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import { HomePage } from "./pages/HomePage";
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { HomePage } from './pages/HomePage';
+import { PublicLayout } from './components/layout/PublicLayout';
 
-function PlaceholderPage({ title }: { title: string }) {
+interface PlaceholderPageProps {
+  title: string;
+}
+
+function PlaceholderPage({ title }: PlaceholderPageProps) {
   return (
-    <main className="section">
+    <section className="section">
       <h1>{title}</h1>
       <p>This page is currently under development.</p>
       <Link to="/">Back to Home</Link>
-    </main>
+    </section>
   );
 }
 
@@ -26,24 +31,61 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Homepage */}
-        <Route path="/" element={<HomePage />} />
+        {/* Public layout */}
+        <Route element={<PublicLayout />}>
+          {/* Homepage */}
+          <Route path="/" element={<HomePage />} />
 
-        {/* Property pages */}
-        <Route
-          path="/properties"
-          element={<PlaceholderPage title="Explore Properties" />}
-        />
-        <Route
-          path="/properties/:id"
-          element={<PlaceholderPage title="Property Details" />}
-        />
+          {/* Property pages */}
+          <Route
+            path="/properties"
+            element={<PlaceholderPage title="Explore Properties" />}
+          />
 
-        {/* Landlord pages */}
-        <Route
-          path="/landlord/properties/new"
-          element={<PlaceholderPage title="List Your Property" />}
-        />
+          <Route
+            path="/properties/:id"
+            element={<PlaceholderPage title="Property Details" />}
+          />
+
+          {/* Explore Map */}
+          <Route
+            path="/explore-map"
+            element={<PlaceholderPage title="Explore Map" />}
+          />
+
+          {/* Landlord pages */}
+          <Route
+            path="/landlord/properties/new"
+            element={<PlaceholderPage title="List Your Property" />}
+          />
+
+          {/* Authentication pages */}
+          <Route
+            path="/login"
+            element={<PlaceholderPage title="Log In" />}
+          />
+
+          <Route
+            path="/register"
+            element={<PlaceholderPage title="Sign Up" />}
+          />
+
+          {/* Information pages */}
+          <Route
+            path="/about"
+            element={<PlaceholderPage title="About Us" />}
+          />
+
+          <Route
+            path="/contact"
+            element={<PlaceholderPage title="Contact Us" />}
+          />
+
+          <Route
+            path="/help"
+            element={<PlaceholderPage title="Help Center" />}
+          />
+        </Route>
 
         {/* Not found */}
         <Route path="*" element={<NotFoundPage />} />
