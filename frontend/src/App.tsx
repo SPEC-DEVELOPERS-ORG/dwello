@@ -1,7 +1,14 @@
 
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+} from 'react-router-dom';
+
 import { HomePage } from './pages/HomePage';
 import { PublicLayout } from './components/layout/PublicLayout';
+import PropertyMapPage from './features/property-map/PropertyMapPage';
 
 interface PlaceholderPageProps {
   title: string;
@@ -34,29 +41,38 @@ export default function App() {
         {/* Public layout */}
         <Route element={<PublicLayout />}>
           {/* Homepage */}
-          <Route path="/" element={<HomePage />} />
+          <Route
+            path="/"
+            element={<HomePage />}
+          />
 
           {/* Property pages */}
           <Route
             path="/properties"
-            element={<PlaceholderPage title="Explore Properties" />}
+            element={
+              <PlaceholderPage title="Explore Properties" />
+            }
           />
 
           <Route
             path="/properties/:id"
-            element={<PlaceholderPage title="Property Details" />}
+            element={
+              <PlaceholderPage title="Property Details" />
+            }
           />
 
           {/* Explore Map */}
           <Route
             path="/explore-map"
-            element={<PlaceholderPage title="Explore Map" />}
+            element={<PropertyMapPage />}
           />
 
           {/* Landlord pages */}
           <Route
             path="/landlord/properties/new"
-            element={<PlaceholderPage title="List Your Property" />}
+            element={
+              <PlaceholderPage title="List Your Property" />
+            }
           />
 
           {/* Authentication pages */}
@@ -88,7 +104,10 @@ export default function App() {
         </Route>
 
         {/* Not found */}
-        <Route path="*" element={<NotFoundPage />} />
+        <Route
+          path="*"
+          element={<NotFoundPage />}
+        />
       </Routes>
     </BrowserRouter>
   );
