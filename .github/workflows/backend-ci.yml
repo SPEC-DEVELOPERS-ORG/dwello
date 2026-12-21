@@ -1,0 +1,60 @@
+name: Backend CI
+
+# Runs the backend checks on every pull request and on pushes to the main branches.
+# Only triggers when backend code (or this workflow) changes.
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  push:
+    branches: [staging, main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+# Read-only token: this workflow never needs to write to the repository.
+permissions:
+  contents: read
+
+# Cancel an older run of the same PR/branch when new commits are pushed.
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Type-check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Tests use an in-memory Supabase fake; no real credentials are needed or used.
+      NODE_ENV: test
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
