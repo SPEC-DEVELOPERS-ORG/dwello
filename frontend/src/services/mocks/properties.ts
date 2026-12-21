@@ -104,7 +104,7 @@ export const properties: Property[] = [
   },
   {
     id: 5,
-    title: 'Quiet shared room near CMU',
+    title: 'Quiet shared room near kito',
     location: 'Gebrel, jimma',
     neighborhood: 'Gebrel',
     price: 18000,
