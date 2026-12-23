@@ -73,3 +73,12 @@ Only `active` listings appear in public search (partial indexes cover this query
 **4. Changing an approved listing sends it back to review.**
 - Price, deposit, location and type: handled in the backend (properties module).
 - Adding or deleting photos: handled by a database trigger. Reordering photos does not need a new review.
+- Any change to a listing that is waiting for review updates `updated_at`; the backend only approves the exact version
+  the admin saw.
+
+## Admin support
+
+- `properties.submitted_at`: last time the listing was sent to review (set by a trigger, used to order the queue).
+- `profiles.verified_by` / `deleted_by`: the admin who verified or removed the account.
+- `admin_users` (view): profiles + email from `auth.users`. Personal data, so only the service role can read it.
+- `admin_search_text(properties)`: text searched by the admin listing search.
