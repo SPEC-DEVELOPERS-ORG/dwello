@@ -93,6 +93,12 @@ describe('POST /properties/:id/photos', () => {
     expect(state.files.size).toBe(0);
   });
 
+  it('rejects images above 50 megapixels with a clear message', async () => {
+    const res = await upload(await image(8000, 6300).png().toBuffer(), 'image/png');
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain('50 megapixels');
+  });
+
   it('rejects other content types, an empty body and files over 5 MB', async () => {
     expect((await upload(jpeg, 'application/pdf')).status).toBe(415);
     const empty = await request(app).post(url()).set('Authorization', `Bearer ${token}`);

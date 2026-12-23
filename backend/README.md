@@ -80,7 +80,9 @@ await fetch(`${API}/properties/${id}/photos`, {
 });
 ```
 
-- JPEG, PNG or WebP, max 5 MB each, max 10 per listing.
+- JPEG, PNG or WebP, max 5 MB and 50 megapixels each, max 10 per listing.
+- To protect memory, photos are processed one at a time and up to 20 wait. Beyond that the answer is
+  `503 SERVER_BUSY`: try again after a moment.
 - The backend turns photos upright, resizes them to max 1920 px, converts them to WebP and removes metadata
   (phones store GPS coordinates inside photos).
 - **Adding or deleting a photo of an approved listing sends it back to review**; reordering does not.
