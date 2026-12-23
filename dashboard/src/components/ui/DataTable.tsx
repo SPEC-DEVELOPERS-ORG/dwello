@@ -9,7 +9,7 @@ export function DataTable({ children, label }: DataTableProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-[#DDE3DD] bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-left" aria-label={label}>
+        <table className="w-full min-w-180 border-collapse text-left" aria-label={label}>
           {children}
         </table>
       </div>

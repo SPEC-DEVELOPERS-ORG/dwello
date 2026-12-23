@@ -1,4 +1,6 @@
-import { Menu } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../stores/auth-store.ts';
 
 interface HeaderProps {
   title: string;
@@ -6,6 +8,15 @@ interface HeaderProps {
 }
 
 export function Header({ title, onOpenNavigation }: HeaderProps) {
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-[#DDE3DD] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
@@ -21,12 +32,20 @@ export function Header({ title, onOpenNavigation }: HeaderProps) {
         <h1 className="text-xl font-semibold tracking-tight text-[#17211D]">{title}</h1>
       </div>
 
-      <div
-        className="flex items-center gap-2 rounded-full border border-[#DDE3DD] bg-[#F7F8F5] px-3 py-1.5"
-        aria-label="Demo mode is active"
-      >
-        <span className="size-2 rounded-full bg-[#B78A45]" aria-hidden="true" />
-        <span className="text-xs font-semibold text-[#68736D]">Demo mode</span>
+      <div className="flex items-center gap-2">
+        {user && (
+          <span className="hidden max-w-40 truncate text-sm text-[#68736D] sm:block">
+            {user.fullName}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          className="flex h-10 items-center gap-2 rounded-md border border-[#DDE3DD] bg-white px-3 text-sm font-semibold text-[#68736D] outline-none hover:bg-[#F7F8F5] hover:text-[#17211D] focus-visible:ring-2 focus-visible:ring-[#2F654D]"
+        >
+          <LogOut size={17} aria-hidden="true" />
+          <span className="hidden sm:inline">Sign out</span>
+        </button>
       </div>
     </header>
   );

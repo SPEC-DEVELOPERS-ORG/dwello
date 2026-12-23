@@ -100,6 +100,19 @@ For each major stage:
 4. Fix issues before proceeding to the next stage.
 5. Keep changes organized into meaningful Git commits.
 
-Copilot Agent should inspect existing files before creating or replacing them. It should preserve working project configuration and avoid unnecessary rewrites.
-
 The goal is a polished, maintainable dashboard that demonstrates sound engineering decisions while remaining achievable within the five-hour implementation window.
+
+backend end poins needed
+GET    /api/v1/admin/overview
+
+GET    /api/v1/admin/properties
+GET    /api/v1/admin/properties/:id
+POST   /api/v1/admin/properties/:id/approve
+POST   /api/v1/admin/properties/:id/reject
+
+GET    /api/v1/admin/users
+GET    /api/v1/admin/users/:id
+
+GET    /api/v1/admin/reports
+GET    /api/v1/admin/reports/:id
+PATCH  /api/v1/admin/reports/:id/status

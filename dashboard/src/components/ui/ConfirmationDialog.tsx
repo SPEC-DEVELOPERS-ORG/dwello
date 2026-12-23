@@ -41,7 +41,7 @@ export function ConfirmationDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center p-4">
+    <div className="fixed inset-0 z-70 grid place-items-center p-4">
       <button
         type="button"
         className="absolute inset-0 bg-[#17211D]/40"

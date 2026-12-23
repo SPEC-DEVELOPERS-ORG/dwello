@@ -51,12 +51,12 @@ export function AppLayout() {
         </div>
       )}
 
-      <div className="min-h-screen lg:pl-[264px]">
+      <div className="min-h-screen lg:pl-66">
         <Header
           title={title}
           onOpenNavigation={() => setMobileNavigationOpen(true)}
         />
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-360 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>
       </div>
