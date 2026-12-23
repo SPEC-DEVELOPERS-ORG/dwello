@@ -9,6 +9,7 @@ import {
 import { HomePage } from './pages/HomePage';
 import { PublicLayout } from './components/layout/PublicLayout';
 import PropertyMapPage from './features/property-map/PropertyMapPage';
+import { PropertiesPage } from './pages/PropertiesPage';
 
 interface PlaceholderPageProps {
   title: string;
@@ -49,9 +50,7 @@ export default function App() {
           {/* Property pages */}
           <Route
             path="/properties"
-            element={
-              <PlaceholderPage title="Explore Properties" />
-            }
+           element={<PropertiesPage />}
           />
 
           <Route
