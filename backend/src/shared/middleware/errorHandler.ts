@@ -20,6 +20,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // Body larger than the parser's limit (JSON or photo upload).
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'The request body is too large' } });
+    return;
+  }
+
   // Other errors from body-parser etc. that carry a 4xx status.
   if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
     res.status(err.status).json({ error: { code: 'BAD_REQUEST', message: err.message } });

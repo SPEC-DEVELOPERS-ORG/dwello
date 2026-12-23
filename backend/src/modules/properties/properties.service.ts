@@ -2,6 +2,8 @@ import type { UserProfile } from '../../shared/auth/profile.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { toPage, type Page } from '../../shared/http/pagination.js';
 import { findActiveCityById } from '../cities/cities.repository.js';
+import * as photosRepo from '../photos/photos.repository.js';
+import { removeFiles } from '../photos/photos.storage.js';
 import * as repo from './properties.repository.js';
 import type {
   CreatePropertyBody,
@@ -15,7 +17,7 @@ import type {
 /**
  * Editing any of these on an approved (active) listing sends it back to admin review,
  * so a listing can't be approved and then quietly changed (anti-scam rule).
- * Photos will be added to this rule in the uploads module.
+ * Adding or deleting photos has the same effect (see the photos module).
  */
 export const REVIEW_SENSITIVE_FIELDS = [
   'monthlyRent',
@@ -41,7 +43,7 @@ const assertCityExists = async (cityId: number) => {
 };
 
 /** Loads a listing owned by the user. Other users' listings look like 404 (no existence leak). */
-const loadOwned = async (user: UserProfile, id: string): Promise<StoredProperty> => {
+export const loadOwned = async (user: UserProfile, id: string): Promise<StoredProperty> => {
   const property = await repo.findById(id);
   if (!property || property.ownerId !== user.id) throw notFound();
   return property;
@@ -119,7 +121,9 @@ export const remove = async (user: UserProfile, id: string): Promise<void> => {
   if (existing.status !== 'draft') {
     throw AppError.conflict('Only drafts can be deleted. Archive the listing instead.');
   }
-  await repo.remove(id);
+  const photos = await photosRepo.list(id);
+  await repo.remove(id); // also deletes the photo rows
+  await removeFiles(photos.map((photo) => photo.storage_path));
 };
 
 export const listMine = async (user: UserProfile, query: MyPropertiesQuery): Promise<Page<Property>> => {

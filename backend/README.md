@@ -58,11 +58,34 @@ router.post('/', requireAuth, requireRole('owner'), validate({ body: CreateSchem
 | `POST /properties/:id/submit` | owner | Send to admin review |
 | `POST /properties/:id/archive` | owner | Hide |
 | `POST /properties/:id/mark-rented` | owner | Active → rented |
-| `DELETE /properties/:id` | owner | Delete a draft |
+| `DELETE /properties/:id` | owner | Delete a draft (and its photos) |
+| `POST /properties/:id/photos` | owner | Upload one photo |
+| `PUT /properties/:id/photos/order` | owner | Reorder photos / choose the cover: `{ photoIds: [...] }` |
+| `DELETE /properties/:id/photos/:photoId` | owner | Delete a photo |
 
 Lifecycle: `draft → pending_review → active` (admin approval) or `rejected`; owners can archive or mark rented
 and resubmit later. **Changing price, deposit, location or type of an approved listing sends it back to
 review** (`sentBackToReview: true`) so details can't be swapped after approval.
+
+### Photos
+
+Every listing includes `photos: [{ id, url, position }]` in display order; `photos[0]` is the cover. Use `url`
+directly in an `<img>`. To upload, send the file itself as the body (no `FormData`), one request per photo:
+
+```ts
+await fetch(`${API}/properties/${id}/photos`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': file.type },
+  body: file, // File from <input type="file">
+});
+```
+
+- JPEG, PNG or WebP, max 5 MB each, max 10 per listing.
+- The backend turns photos upright, resizes them to max 1920 px, converts them to WebP and removes metadata
+  (phones store GPS coordinates inside photos).
+- **Adding or deleting a photo of an approved listing sends it back to review**; reordering does not.
+- Files are in the public Supabase Storage bucket `property-images`: anyone with a photo's URL can view it, and
+  only the backend can upload or delete. Requires the `20261223000000_property_photos.sql` migration.
 
 Lists use `{ data: [...], pagination: { page, pageSize, total, totalPages } }` (max `pageSize` 50).
 
@@ -75,6 +98,7 @@ src/
 │   ├── auth/                 # register, login, refresh, logout, me
 │   ├── cities/
 │   ├── properties/           # listings: owner management + public search
+│   ├── photos/               # listing photos (Supabase Storage)
 │   └── health/
 │       ├── health.routes.ts      # URLs + middleware
 │       ├── health.controller.ts  # reads request, sends response
