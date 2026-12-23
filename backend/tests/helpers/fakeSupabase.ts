@@ -33,6 +33,8 @@ export const state = {
   refreshTokens: new Map<string, string>(),
   emailConfirmation: false,
   revoked: [] as string[],
+  /** storage path -> uploaded file */
+  files: new Map<string, { body: Buffer; contentType?: string }>(),
 };
 
 let counter = 0;
@@ -44,6 +46,7 @@ export const resetFakeSupabase = () => {
   state.refreshTokens.clear();
   state.emailConfirmation = false;
   state.revoked = [];
+  state.files.clear();
   counter = 0;
 };
 
@@ -121,6 +124,19 @@ export const adminClient = {
     if (table !== 'profiles') throw new Error(`fake supabase: table ${table} not implemented`);
     return profilesQuery();
   }),
+  storage: {
+    from: (bucket: string) => ({
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/${bucket}/${path}` } }),
+      upload: async (path: string, body: Buffer, options?: { contentType?: string }) => {
+        state.files.set(path, { body, contentType: options?.contentType });
+        return { data: { path }, error: null };
+      },
+      remove: async (paths: string[]) => {
+        for (const path of paths) state.files.delete(path);
+        return { data: [], error: null };
+      },
+    }),
+  },
   auth: {
     getUser: vi.fn(async (token: string) => {
       const userId = state.tokens.get(token);

@@ -36,7 +36,7 @@ cities ──1:N── properties
 | `cities` | Reference list of cities | Seeded (Addis Ababa, Jimma, Adama, …); keeps filters consistent |
 | `profiles` | App user, 1:1 with `auth.users` | `role`: `renter` / `owner` / `admin`; `is_verified` for verified owners. Auto-created on sign-up; `admin` can't be self-assigned |
 | `properties` | Rental listings | Rent in ETB/month, city + `sub_city` + `area`, optional lat/lng, bedrooms/bathrooms, amenities. `status` drives moderation |
-| `property_images` | Listing photos | Stores Supabase Storage path; `position` 0 = cover photo |
+| `property_images` | Listing photos | Path in the public Storage bucket `property-images`; `position` 0 = cover photo; max 10 per listing. Written through SQL functions (`add_property_image`, `delete_property_image`, `reorder_property_images`) |
 | `inquiries` | Renter messages to owner about a listing | Owner is found via the property |
 | `reports` | Users flag suspicious listings | One open report per user per listing; admin review fields |
 | `favorites` | Saved listings (for compare) | Composite PK `(user_id, property_id)` |
@@ -70,7 +70,6 @@ Only `active` listings appear in public search (partial indexes cover this query
 - Owners cannot approve their own listings, even through a direct database write.
 - Admins are promoted manually (`update profiles set role = 'admin' ...`); nobody can sign up as admin.
 
-## Still to decide
-
-- Should editing an already-approved listing (e.g. changing photos or price) send it back to
-  `pending_review`? Suggested: yes for photos/price/location — to be handled in the backend.
+**4. Changing an approved listing sends it back to review.**
+- Price, deposit, location and type: handled in the backend (properties module).
+- Adding or deleting photos: handled by a database trigger. Reordering photos does not need a new review.

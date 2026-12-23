@@ -5,7 +5,8 @@ import type {
   SearchFilters,
 } from '../../src/modules/properties/properties.repository.js';
 import type { Property, PropertySort, PropertyStatus } from '../../src/modules/properties/properties.schemas.js';
-import { state as authState } from './fakeSupabase.js';
+import { AppError } from '../../src/shared/errors/AppError.js';
+import { adminClient, state as authState } from './fakeSupabase.js';
 
 /** In-memory stand-ins for cities.repository and properties.repository. */
 
@@ -82,6 +83,7 @@ export const seedProperty = (ownerId: string, overrides: Partial<Stored> = {}): 
     createdAt: ts,
     updatedAt: ts,
     owner: ownerOf(ownerId),
+    photos: [],
     ...overrides,
   };
   if (p.status === 'active' && !p.publishedAt) p.publishedAt = ts;
@@ -136,5 +138,47 @@ export const propertiesRepo = {
       .filter((p) => p.ownerId === ownerId && (!status || p.status === status))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return page(rows, paging);
+  },
+};
+
+const photoUrl = (path: string) => adminClient.storage.from('property-images').getPublicUrl(path).data.publicUrl;
+const photoPaths = new Map<string, string>();
+const photoRows = (p: Stored) =>
+  p.photos.map((photo) => ({ id: photo.id, storage_path: photoPaths.get(photo.id)!, position: photo.position }));
+const renumber = (p: Stored) => p.photos.forEach((photo, i) => (photo.position = i));
+/** Mirrors the review_listing_on_photo_change trigger. */
+const reviewOnChange = (p: Stored) => {
+  if (p.status === 'active') p.status = 'pending_review';
+};
+
+/** Stand-in for photos.repository (the SQL functions in the photos migration). */
+export const photosRepo = {
+  photoLimitReached: () => AppError.conflict('A listing can have at most 10 photos'),
+  list: async (propertyId: string) => photoRows(store.get(propertyId)!),
+  add: async (propertyId: string, path: string) => {
+    const p = store.get(propertyId)!;
+    if (p.photos.length >= 10) throw photosRepo.photoLimitReached();
+    const id = `20000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
+    photoPaths.set(id, path);
+    p.photos.push({ id, url: photoUrl(path), position: p.photos.length });
+    reviewOnChange(p);
+    return photoRows(p).at(-1)!;
+  },
+  remove: async (propertyId: string, photoId: string) => {
+    const p = store.get(propertyId)!;
+    const index = p.photos.findIndex((photo) => photo.id === photoId);
+    if (index === -1) return null;
+    p.photos.splice(index, 1);
+    renumber(p);
+    reviewOnChange(p);
+    return photoPaths.get(photoId)!;
+  },
+  reorder: async (propertyId: string, ids: string[]) => {
+    const p = store.get(propertyId)!;
+    if ([...ids].sort().join() !== p.photos.map((photo) => photo.id).sort().join()) {
+      throw AppError.validation([{ location: 'body', path: 'photoIds', message: 'Send every photo id' }]);
+    }
+    p.photos = ids.map((id) => p.photos.find((photo) => photo.id === id)!);
+    renumber(p);
   },
 };
