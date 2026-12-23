@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registry } from '../../docs/registry.js';
+import { PhotoSchema } from '../photos/photos.schemas.js';
 import { paginatedSchema, PaginationQuerySchema } from '../../shared/http/pagination.js';
 
 export const PROPERTY_TYPES = ['apartment', 'condominium', 'house', 'villa', 'studio', 'room'] as const;
@@ -159,6 +160,7 @@ export const PropertySchema = registry.register(
       fullName: z.string(),
       isVerified: z.boolean().openapi({ description: 'Owner identity verified by an admin' }),
     }),
+    photos: z.array(PhotoSchema).openapi({ description: 'In display order; the first one is the cover photo' }),
   }),
 );
 
