@@ -12,6 +12,8 @@ const readBearerToken = (header: string | undefined): string | null => {
 /** Verifies the token and loads the profile into req.user. */
 const authenticate = async (req: Parameters<RequestHandler>[0], token: string) => {
   const { data, error } = await getSupabase().auth.getUser(token);
+  // Removed accounts are also banned in Supabase Auth, which refuses the token before we see the profile.
+  if (error?.code === 'user_banned') throw AppError.accountRemoved();
   if (error || !data.user) throw AppError.unauthorized('Invalid or expired access token');
 
   const record = await findProfileById(data.user.id, data.user.email ?? null);

@@ -114,5 +114,6 @@ export const adminRepo = {
   },
   banLogin: async (id: string) => {
     banned.push(id);
+    state.banned.add(id);
   },
 };
