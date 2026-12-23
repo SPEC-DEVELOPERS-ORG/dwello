@@ -1,6 +1,7 @@
 import { getSupabase } from '../../config/supabase.js';
 import { throwDbError } from '../../shared/db/errors.js';
 import { toRange, type PaginationQuery } from '../../shared/http/pagination.js';
+import { publicUrl } from '../photos/photos.storage.js';
 import type { Property, PropertySort, PropertyStatus, PropertyType } from './properties.schemas.js';
 
 /**
@@ -13,7 +14,8 @@ const SELECT = `
   monthly_rent, currency, deposit_amount, bedrooms, bathrooms, area_sqm, is_furnished, amenities,
   available_from, status, rejection_reason, published_at, created_at, updated_at,
   city:cities ( id, name ),
-  owner:profiles!properties_owner_id_fkey ( id, full_name, is_verified )
+  owner:profiles!properties_owner_id_fkey ( id, full_name, is_verified ),
+  images:property_images ( id, storage_path, position )
 `;
 
 interface PropertyRow {
@@ -43,6 +45,7 @@ interface PropertyRow {
   updated_at: string;
   city: { id: number; name: string };
   owner: { id: string; full_name: string; is_verified: boolean };
+  images: { id: string; storage_path: string; position: number }[];
 }
 
 /** Columns an owner can write, in camelCase. */
@@ -128,6 +131,9 @@ const toProperty = (row: PropertyRow): Property => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   owner: { id: row.owner.id, fullName: row.owner.full_name, isVerified: row.owner.is_verified },
+  photos: [...row.images]
+    .sort((a, b) => a.position - b.position)
+    .map((image) => ({ id: image.id, url: publicUrl(image.storage_path), position: image.position })),
 });
 
 const toColumns = (values: Partial<PropertyWritable & PropertyStatusUpdate>) =>

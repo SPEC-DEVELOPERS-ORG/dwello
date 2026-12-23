@@ -42,6 +42,10 @@ export class AppError extends Error {
     return new AppError(404, 'NOT_FOUND', message);
   }
 
+  static unsupportedMediaType(message: string) {
+    return new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', message);
+  }
+
   static conflict(message: string, details?: unknown) {
     return new AppError(409, 'CONFLICT', message, details);
   }
