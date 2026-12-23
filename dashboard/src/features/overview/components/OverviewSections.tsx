@@ -20,7 +20,7 @@ export function OverviewSkeleton() {
   return (
     <div className="animate-pulse space-y-6" aria-label="Loading overview" role="status">
       <span className="sr-only">Loading overview</span>
-      <div className="h-[230px] rounded-xl bg-[#183A2D]/15 sm:h-[250px]" />
+      <div className="h-57.5 rounded-xl bg-[#183A2D]/15 sm:h-62.5" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((item) => (
           <div key={item} className="h-32 rounded-lg border border-[#DDE3DD] bg-white p-4">
@@ -31,8 +31,8 @@ export function OverviewSkeleton() {
         ))}
       </div>
       <div className="grid gap-5 xl:grid-cols-12">
-        <div className="h-[380px] rounded-lg border border-[#DDE3DD] bg-white xl:col-span-7" />
-        <div className="h-[380px] rounded-lg border border-[#DDE3DD] bg-white xl:col-span-5" />
+        <div className="h-95 rounded-lg border border-[#DDE3DD] bg-white xl:col-span-7" />
+        <div className="h-95 rounded-lg border border-[#DDE3DD] bg-white xl:col-span-5" />
       </div>
     </div>
   );
@@ -105,7 +105,7 @@ export function ReviewQueueItem({ property, featured }: ReviewQueueItemProps) {
       }`}
     >
       <div className={featured ? 'grid gap-4 sm:grid-cols-[minmax(150px,0.72fr)_1fr]' : 'flex gap-3'}>
-        <div className={featured ? 'w-full' : 'w-[76px] shrink-0'}>
+        <div className={featured ? 'w-full' : 'w-19 shrink-0'}>
           <PropertyThumbnail propertyType={property.propertyType} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between">

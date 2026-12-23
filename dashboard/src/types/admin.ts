@@ -26,15 +26,28 @@ export type ReportReason =
 
 export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';
 
+export interface CitySummary {
+  id: number;
+  name: string;
+  region?: string;
+  isActive?: boolean;
+}
+
+export interface PropertyOwnerSummary {
+  id: string;
+  fullName: string;
+  isVerified: boolean;
+  email?: string | null;
+  phone?: string | null;
+  createdAt?: string | null;
+}
+
 export interface Property {
   id: string;
   title: string;
   description: string;
   propertyType: PropertyType;
-  city: {
-    id: number;
-    name: string;
-  };
+  city: CitySummary;
   subCity: string | null;
   area: string | null;
   latitude: number | null;
@@ -53,11 +66,7 @@ export interface Property {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  owner: {
-    id: string;
-    fullName: string;
-    isVerified: boolean;
-  };
+  owner: PropertyOwnerSummary;
 }
 
 export interface AuthUserProfile {
@@ -109,12 +118,65 @@ export interface Report {
 }
 
 export interface PropertyListParams {
+  cityId?: number;
+  subCity?: string;
+  propertyType?: PropertyType;
+  minPrice?: number;
+  maxPrice?: number;
+  minBedrooms?: number;
+  furnished?: boolean;
+  sort?: 'newest' | 'price_asc' | 'price_desc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminPropertyListParams {
   search?: string;
   status?: PropertyStatus;
   propertyType?: PropertyType;
-  location?: string;
-  sortBy?: 'createdAt' | 'updatedAt' | 'submittedAt' | 'monthlyRent';
+  cityId?: number;
+  sort?: 'createdAt' | 'updatedAt' | 'submittedAt' | 'monthlyRent';
   sortDirection?: 'asc' | 'desc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PropertiesPageResult {
+  data: AdministrativePropertyDetail[];
+  pagination: PaginationMeta;
+  totalProperties: number;
+  pendingPropertyCount: number;
+}
+
+export interface ApproveAdministrativePropertyResult {
+  property: AdministrativePropertyDetail;
+}
+
+export interface RejectAdministrativePropertyResult {
+  property: AdministrativePropertyDetail;
+}
+
+export interface PropertyImage {
+  id: string;
+  url: string | null;
+  position: number;
+}
+
+export interface PropertyReviewerSummary {
+  id: string;
+  fullName: string;
+}
+
+export interface PropertyModerationDetails {
+  submittedAt: string | null;
+  reviewedBy: PropertyReviewerSummary | null;
+  reviewedAt: string | null;
+}
+
+export interface AdministrativePropertyDetail
+  extends Property,
+    PropertyModerationDetails {
+  images: PropertyImage[];
 }
 
 export interface PaginationMeta {

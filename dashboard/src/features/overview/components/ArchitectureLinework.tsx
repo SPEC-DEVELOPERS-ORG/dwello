@@ -2,7 +2,7 @@ export function ArchitectureLinework() {
   return (
     <svg
       viewBox="0 0 480 320"
-      className="pointer-events-none absolute -bottom-8 -right-10 h-[88%] w-[min(55%,480px)] min-w-[260px] opacity-[.22] sm:right-0"
+      className="pointer-events-none absolute -bottom-8 -right-10 h-[88%] w-[min(55%,480px)] min-w-65 opacity-[.22] sm:right-0"
       fill="none"
       aria-hidden="true"
     >

@@ -1,50 +1,42 @@
-import type { OverviewResponse } from '../../types/admin.ts';
+import type { OverviewResponse, PropertyStatus } from '../../types/admin.ts';
+import { getMockPropertyRecords } from '../mocks/property-repository.ts';
 
-const mockOverview: OverviewResponse = {
+const buildMockOverview = (): OverviewResponse => {
+  const properties = getMockPropertyRecords();
+  const pending = properties
+    .filter((property) => property.status === 'pending_review')
+    .sort((left, right) => (left.submittedAt ?? left.createdAt).localeCompare(right.submittedAt ?? right.createdAt));
+  const lifecycle: Record<PropertyStatus, number> = {
+    draft: 0,
+    pending_review: 0,
+    active: 0,
+    rented: 0,
+    rejected: 0,
+    archived: 0,
+  };
+  properties.forEach((property) => lifecycle[property.status] += 1);
+
+  return {
   statistics: {
-    pendingPropertyReviews: 2,
-    activeListings: 10,
+    pendingPropertyReviews: pending.length,
+    activeListings: lifecycle.active,
     totalRegisteredUsers: 18,
     openReports: 2,
   },
-  propertyReviewQueue: [
-    {
-      id: '4e83198b-c155-4dbd-953c-91975d0e4611',
-      title: 'Light-filled villa with a private garden',
-      propertyType: 'villa',
-      city: { id: 1, name: 'Addis Ababa' },
-      subCity: 'Summit',
-      area: 'Summit Road',
-      monthlyRent: 78000,
-      currency: 'ETB',
-      status: 'pending_review',
-      submittedAt: '2026-12-21T08:40:00.000Z',
-      createdAt: '2026-12-20T15:20:00.000Z',
-      owner: {
-        id: '4cfb5e88-a88d-45cc-a46a-b60f8de3ac12',
-        fullName: 'Daniel Tesfaye',
-        isVerified: true,
-      },
-    },
-    {
-      id: 'a2f81dc2-c38e-47b0-9b49-4479b913f61e',
-      title: 'Quiet two-bedroom near the botanical gardens',
-      propertyType: 'apartment',
-      city: { id: 1, name: 'Addis Ababa' },
-      subCity: 'Yeka',
-      area: 'Kotebe',
-      monthlyRent: 42000,
-      currency: 'ETB',
-      status: 'pending_review',
-      submittedAt: '2026-12-22T10:15:00.000Z',
-      createdAt: '2026-12-22T10:15:00.000Z',
-      owner: {
-        id: 'f2c46e55-6491-486f-85ce-a1e3a170ca45',
-        fullName: 'Marta Alemu',
-        isVerified: false,
-      },
-    },
-  ],
+  propertyReviewQueue: pending.map((property) => ({
+    id: property.id,
+    title: property.title,
+    propertyType: property.propertyType,
+    city: property.city,
+    subCity: property.subCity,
+    area: property.area,
+    monthlyRent: property.monthlyRent,
+    currency: property.currency,
+    status: property.status,
+    submittedAt: property.submittedAt,
+    createdAt: property.createdAt,
+    owner: property.owner,
+  })),
   openReportsQueue: [
     {
       id: '7c9b7027-90bc-4642-89a5-9d14c4a5bd68',
@@ -78,17 +70,11 @@ const mockOverview: OverviewResponse = {
       reporter: null,
     },
   ],
-  propertyLifecycle: {
-    draft: 3,
-    pending_review: 2,
-    active: 10,
-    rented: 4,
-    rejected: 2,
-    archived: 3,
-  },
+  propertyLifecycle: lifecycle,
+  };
 };
 
 export async function getMockOverview(): Promise<OverviewResponse> {
   await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 280));
-  return mockOverview;
+  return buildMockOverview();
 }

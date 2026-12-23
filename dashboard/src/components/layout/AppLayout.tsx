@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { getPageTitle } from '../../app/navigation.ts';
 import { Header } from './Header.tsx';
 import { Sidebar } from './Sidebar.tsx';
+import { NotificationRegion } from './NotificationRegion.tsx';
 
 export function AppLayout() {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -27,6 +28,7 @@ export function AppLayout() {
       <div className="fixed inset-y-0 left-0 z-30 hidden lg:block">
         <Sidebar />
       </div>
+      <NotificationRegion />
 
       {mobileNavigationOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">

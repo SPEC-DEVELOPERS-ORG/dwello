@@ -18,7 +18,7 @@ export function Header({ title, onOpenNavigation }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-[#DDE3DD] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 flex h-18 items-center justify-between border-b border-[#DDE3DD] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"

@@ -125,7 +125,7 @@ export function OverviewPage() {
               <Link
                 key={card.key}
                 to={card.to}
-                className={`group min-h-[138px] rounded-lg border p-4 outline-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#B9C7BB] hover:shadow-[0_8px_22px_-18px_rgba(24,58,45,.5)] focus-visible:ring-2 focus-visible:ring-[#2F654D] ${card.style}`}
+                className={`group min-h-34.5 rounded-lg border p-4 outline-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#B9C7BB] hover:shadow-[0_8px_22px_-18px_rgba(24,58,45,.5)] focus-visible:ring-2 focus-visible:ring-[#2F654D] ${card.style}`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs font-semibold text-[#68736D]">{card.label}</span>
@@ -134,7 +134,7 @@ export function OverviewPage() {
                   </span>
                 </div>
                 <div className="mt-3 flex items-end justify-between gap-2">
-                  <span className="font-serif text-[2.35rem] leading-none tracking-[-0.05em] tabular-nums text-[#17211D]">
+                  <span className="font-serif text-[2.35rem] leading-none tracking-tighter tabular-nums text-[#17211D]">
                     {value.toLocaleString('en')}
                   </span>
                   <ArrowDownRight size={16} className="mb-1 text-[#68736D]/70 transition-transform group-hover:translate-x-0.5 group-hover:translate-y-0.5" aria-hidden="true" />
