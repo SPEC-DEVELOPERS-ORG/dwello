@@ -35,11 +35,12 @@ registry.registerPath({
   },
   responses: {
     201: { description: 'Uploaded', ...json(PhotoAddedResponseSchema) },
-    400: errorResponse('Not a valid image'),
+    400: errorResponse('Not a valid image, or more than 50 megapixels'),
     ...ownerErrors,
     409: errorResponse('The listing already has 10 photos'),
     413: errorResponse('File larger than 5 MB'),
     415: errorResponse('Unsupported Content-Type'),
+    503: errorResponse('Too many photos are being processed (`SERVER_BUSY`); try again in a moment'),
   },
 });
 

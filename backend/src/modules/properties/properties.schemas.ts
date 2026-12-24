@@ -9,8 +9,8 @@ export const PROPERTY_STATUSES = ['draft', 'pending_review', 'active', 'rented',
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 export type PropertyStatus = (typeof PROPERTY_STATUSES)[number];
 
-const PropertyTypeSchema = z.enum(PROPERTY_TYPES).openapi('PropertyType');
-const PropertyStatusSchema = z
+export const PropertyTypeSchema = z.enum(PROPERTY_TYPES).openapi('PropertyType');
+export const PropertyStatusSchema = z
   .enum(PROPERTY_STATUSES)
   .openapi('PropertyStatus', {
     description:

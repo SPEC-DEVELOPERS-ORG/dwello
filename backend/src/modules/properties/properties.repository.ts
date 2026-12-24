@@ -1,4 +1,5 @@
 import { getSupabase } from '../../config/supabase.js';
+import { countOnly, escapeLike, PAGE_OUT_OF_RANGE } from '../../shared/db/count.js';
 import { throwDbError } from '../../shared/db/errors.js';
 import { toRange, type PaginationQuery } from '../../shared/http/pagination.js';
 import { publicUrl } from '../photos/photos.storage.js';
@@ -9,7 +10,7 @@ import type { Property, PropertySort, PropertyStatus, PropertyType } from './pro
  * about table/column names; everything else works with the camelCase `Property`.
  */
 
-const SELECT = `
+export const SELECT = `
   id, owner_id, title, description, property_type, city_id, sub_city, area, latitude, longitude,
   monthly_rent, currency, deposit_amount, bedrooms, bathrooms, area_sqm, is_furnished, amenities,
   available_from, status, rejection_reason, published_at, created_at, updated_at,
@@ -18,7 +19,7 @@ const SELECT = `
   images:property_images ( id, storage_path, position )
 `;
 
-interface PropertyRow {
+export interface PropertyRow {
   id: string;
   owner_id: string;
   title: string;
@@ -106,7 +107,7 @@ const COLUMN: Record<keyof PropertyWritable | keyof PropertyStatusUpdate, string
 
 const num = (v: number | string | null): number | null => (v === null ? null : Number(v));
 
-const toProperty = (row: PropertyRow): Property => ({
+export const toProperty = (row: PropertyRow): Property => ({
   id: row.id,
   title: row.title,
   description: row.description,
@@ -142,9 +143,6 @@ const toColumns = (values: Partial<PropertyWritable & PropertyStatusUpdate>) =>
       .filter(([, v]) => v !== undefined)
       .map(([key, v]) => [COLUMN[key as keyof typeof COLUMN], v]),
   );
-
-/** Escapes LIKE wildcards so user input is matched literally. */
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export const findById = async (id: string): Promise<(Property & { ownerId: string }) | null> => {
   const { data, error } = await getSupabase().from('properties').select(SELECT).eq('id', id).maybeSingle<PropertyRow>();
@@ -202,15 +200,6 @@ const activeListings = (filters: SearchFilters, head = false) => {
   if (filters.minBedrooms !== undefined) query = query.gte('bedrooms', filters.minBedrooms);
   if (filters.furnished !== undefined) query = query.eq('is_furnished', filters.furnished);
   return query;
-};
-
-/** PostgREST answers "range not satisfiable" (no count) for a page past the end. */
-const PAGE_OUT_OF_RANGE = 'PGRST103';
-
-const countOnly = async (query: PromiseLike<{ count: number | null; error: { code?: string; message: string } | null }>) => {
-  const { count, error } = await query;
-  if (error) throwDbError(error);
-  return count ?? 0;
 };
 
 /** Public search: active listings only. */

@@ -33,6 +33,8 @@ export const state = {
   refreshTokens: new Map<string, string>(),
   emailConfirmation: false,
   revoked: [] as string[],
+  /** user ids banned in Supabase Auth */
+  banned: new Set<string>(),
   /** storage path -> uploaded file */
   files: new Map<string, { body: Buffer; contentType?: string }>(),
 };
@@ -46,6 +48,7 @@ export const resetFakeSupabase = () => {
   state.refreshTokens.clear();
   state.emailConfirmation = false;
   state.revoked = [];
+  state.banned.clear();
   state.files.clear();
   counter = 0;
 };
@@ -141,6 +144,10 @@ export const adminClient = {
     getUser: vi.fn(async (token: string) => {
       const userId = state.tokens.get(token);
       const user = state.users.find((u) => u.id === userId);
+      // Like Supabase: a ban also blocks access tokens that have not expired yet.
+      if (user && state.banned.has(user.id)) {
+        return { data: { user: null }, error: authError('User is banned', 403, 'user_banned') };
+      }
       return user
         ? { data: { user: { id: user.id, email: user.email } }, error: null }
         : { data: { user: null }, error: authError('invalid JWT', 401, 'bad_jwt') };

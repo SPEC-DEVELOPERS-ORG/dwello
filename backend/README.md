@@ -80,7 +80,9 @@ await fetch(`${API}/properties/${id}/photos`, {
 });
 ```
 
-- JPEG, PNG or WebP, max 5 MB each, max 10 per listing.
+- JPEG, PNG or WebP, max 5 MB and 50 megapixels each, max 10 per listing.
+- To protect memory, photos are processed one at a time and up to 20 wait. Beyond that the answer is
+  `503 SERVER_BUSY`: try again after a moment.
 - The backend turns photos upright, resizes them to max 1920 px, converts them to WebP and removes metadata
   (phones store GPS coordinates inside photos).
 - **Adding or deleting a photo of an approved listing sends it back to review**; reordering does not.
@@ -88,6 +90,35 @@ await fetch(`${API}/properties/${id}/photos`, {
   only the backend can upload or delete. Requires the `20261223000000_property_photos.sql` migration.
 
 Lists use `{ data: [...], pagination: { page, pageSize, total, totalPages } }` (max `pageSize` 50).
+
+## Admin
+
+All `/admin` endpoints need an admin's token; everyone else gets `403`. They are meant for the dashboard.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /admin/overview` | Counts: `pendingPropertyCount`, `activePropertyCount`, `userCount`, `openReportCount` |
+| `GET /admin/properties` | Listings in any status: `search`, `status`, `propertyType`, `cityId`, `ownerId`, `sortBy`, `sortDirection`, `page`, `pageSize`. `?status=pending_review` is the review queue, longest waiting first |
+| `GET /admin/properties/:id` | Listing + `submittedAt`, `reviewedAt`, `reviewedBy` |
+| `POST /admin/properties/:id/approve` | Make public: `{ updatedAt }` |
+| `POST /admin/properties/:id/reject` | Reject a pending listing or take down an approved one: `{ reason }` |
+| `GET /admin/users` | Directory: `search` (name, email, phone), `role`, `verification`, `account` (`active`, `removed`, `all`) |
+| `GET /admin/users/:id` | One user |
+| `PUT /admin/users/:id/verification` | Verify an owner: `{ isVerified }` |
+| `POST /admin/users/:id/remove` | Remove permanently: `{ reason }` |
+
+- **Approve sends back the listing's `updatedAt`.** If the owner changed the listing after the admin opened it, the
+  answer is `409 LISTING_CHANGED`: reload and review again. Nobody can swap details right before approval.
+- **Removing an account cannot be undone.** The user is locked out immediately, their listings are archived and
+  the email and phone can't be used again. Admin accounts can't be removed through the API.
+- Requires the `20261223100000_admin_module.sql` migration.
+
+Nobody can register as an admin. To create the first one, register normally, then run this in the Supabase SQL editor:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```
 
 ## Folder structure (modules)
 
@@ -99,6 +130,7 @@ src/
 │   ├── cities/
 │   ├── properties/           # listings: owner management + public search
 │   ├── photos/               # listing photos (Supabase Storage)
+│   ├── admin/                # review queue, users, overview (admin only)
 │   └── health/
 │       ├── health.routes.ts      # URLs + middleware
 │       ├── health.controller.ts  # reads request, sends response
@@ -109,7 +141,7 @@ src/
 │       └── index.ts              # module entry point
 ├── shared/                  # code used by all modules
 │   ├── auth/                     # requireAuth, requireRole, profile lookup
-│   ├── db/errors.ts              # database errors -> API errors
+│   ├── db/                       # database errors -> API errors, count helpers
 │   ├── http/pagination.ts        # page/pageSize query + paginated responses
 │   ├── errors/AppError.ts        # throw AppError.notFound(), .forbidden(), ...
 │   └── middleware/               # errorHandler, validate (zod)

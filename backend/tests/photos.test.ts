@@ -12,6 +12,7 @@ vi.mock('../src/config/supabase.js', async () => {
     getSupabaseAuthClient: () => fake.authClient,
   };
 });
+vi.mock('../src/modules/admin/admin.repository.js', async () => (await import('./helpers/fakeAdminRepo.js')).adminRepo);
 vi.mock('../src/modules/properties/properties.repository.js', async () => (await import('./helpers/fakePropertiesRepo.js')).propertiesRepo);
 vi.mock('../src/modules/photos/photos.repository.js', async () => (await import('./helpers/fakePropertiesRepo.js')).photosRepo);
 vi.mock('../src/modules/cities/cities.repository.js', async () => (await import('./helpers/fakePropertiesRepo.js')).citiesRepo);
@@ -91,6 +92,12 @@ describe('POST /properties/:id/photos', () => {
     const fakes = [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), Buffer.from('hello'), jpeg.subarray(0, 30)];
     for (const file of fakes) expect((await upload(file)).status).toBe(400);
     expect(state.files.size).toBe(0);
+  });
+
+  it('rejects images above 50 megapixels with a clear message', async () => {
+    const res = await upload(await image(8000, 6300).png().toBuffer(), 'image/png');
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain('50 megapixels');
   });
 
   it('rejects other content types, an empty body and files over 5 MB', async () => {
