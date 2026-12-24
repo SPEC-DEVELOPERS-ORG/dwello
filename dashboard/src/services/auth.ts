@@ -1,9 +1,7 @@
-import {
-  apiFetch,
-  clearInMemorySession,
-  setInMemorySession,
-} from '../lib/api.ts';
+import { apiClient } from '../lib/api/index.ts';
 import type {
+  AuthSession,
+  AuthUserProfile,
   LoginResponse,
   MeResponse,
 } from '../types/admin.ts';
@@ -13,46 +11,36 @@ export interface LoginCredentials {
   password: string;
 }
 
+// Service-level result; it does not describe a backend response contract.
+export type SessionRestorationResult =
+  | { status: 'not_configured' }
+  | {
+      status: 'restored';
+      user: AuthUserProfile;
+      session: AuthSession | null;
+    };
+
 export const authService = {
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
-    const result = await apiFetch<LoginResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(credentials),
-      retryAfterRefresh: false,
-    });
-    setInMemorySession(result.session);
-    return result;
+    const response = await apiClient.post<LoginResponse>('/auth/login', credentials);
+    return response.data;
+  },
+
+  async restoreSession(): Promise<SessionRestorationResult> {
+    return { status: 'not_configured' };
   },
 
   async me(): Promise<MeResponse> {
-    return apiFetch<MeResponse>('/auth/me', {
-      authenticated: true,
+    const response = await apiClient.get<MeResponse>('/auth/me', { authRequired: true });
+    return response.data;
+  },
+
+  async logout(accessToken: string | null): Promise<void> {
+    if (!accessToken) return;
+    await apiClient.post<void>('/auth/logout', undefined, {
+      authRequired: false,
+      skipAuthRefresh: true,
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
-  },
-
-  async refresh(refreshToken: string): Promise<LoginResponse> {
-    try {
-      const result = await apiFetch<LoginResponse>('/auth/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ refreshToken }),
-        retryAfterRefresh: false,
-      });
-      setInMemorySession(result.session);
-      return result;
-    } catch (error) {
-      clearInMemorySession();
-      throw error;
-    }
-  },
-
-  async logout(): Promise<void> {
-    try {
-      await apiFetch<void>('/auth/logout', {
-        method: 'POST',
-        authenticated: true,
-      });
-    } finally {
-      clearInMemorySession();
-    }
   },
 };

@@ -7,14 +7,28 @@ import { ReportsPage } from '../features/reports/ReportsPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 
+function AuthLoadingScreen() {
+  return (
+    <main
+      className="grid min-h-screen place-items-center bg-[#F7F8F5] px-4 text-sm text-[#68736D]"
+      role="status"
+      aria-live="polite"
+    >
+      Checking your session...
+    </main>
+  );
+}
+
 function ProtectedRoutes() {
-  useAuthStore((state) => state.status);
- /*  if (status !== 'authenticated') return <Navigate to="/login" replace />; */
+  const status = useAuthStore((state) => state.status);
+  if (status === 'initializing') return <AuthLoadingScreen />;
+  if (status !== 'authenticated') return <Navigate to="/login" replace />; 
   return <Outlet />;
 }
 
 function LoginRoute() {
   const status = useAuthStore((state) => state.status);
+  if (status === 'initializing') return <AuthLoadingScreen />;
   if (status === 'authenticated') return <Navigate to="/overview" replace />;
   return <LoginPage />;
 }

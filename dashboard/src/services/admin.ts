@@ -1,4 +1,4 @@
-import { ApiError } from '../lib/api.ts';
+import { ApiError } from '../lib/api/api-errors.ts';
 
 export class AdminIntegrationUnavailableError extends ApiError {
   constructor() {

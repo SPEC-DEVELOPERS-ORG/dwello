@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ApiError } from '../lib/api.ts';
+import { ApiError } from '../lib/api/api-errors.ts';
 import { getOverview, getOverviewProviderMode } from '../services/overview.ts';
 import type { OverviewResponse } from '../types/admin.ts';
 
