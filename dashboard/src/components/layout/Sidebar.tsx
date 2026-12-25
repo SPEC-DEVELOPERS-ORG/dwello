@@ -1,6 +1,7 @@
 import { Building2, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { navigationItems } from '../../app/navigation.ts';
+import { selectOverviewSource, useOverviewStore } from '../../stores/overview-store.ts';
 
 interface SidebarProps {
   mobile?: boolean;
@@ -9,6 +10,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
+  const overviewSource = useOverviewStore(selectOverviewSource);
+  const isMock = overviewSource === 'mock';
+
   return (
     <aside
       className="flex h-full w-[264px] flex-col bg-[#183A2D] px-4 py-5 text-white"
@@ -76,10 +80,12 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
         <div className="rounded-lg bg-white/[0.07] px-3 py-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#F4F1E8]">
             <span className="size-2 rounded-full bg-[#C8D6AE]" aria-hidden="true" />
-            Demo Mode
+            {isMock ? 'Demo Data' : 'Live Data'}
           </div>
           <p className="mt-1.5 text-xs leading-5 text-white/55">
-            Fictional records and simulated actions. Data resets on reload.
+            {isMock
+              ? 'Fictional overview records for development.'
+              : 'Overview data comes from the Dwello API.'}
           </p>
         </div>
       </div>
