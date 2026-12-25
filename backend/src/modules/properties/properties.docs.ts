@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { bearerAuth, errorResponse, registry } from '../../docs/registry.js';
 import {
+  ComparePropertiesQuerySchema,
+  ComparePropertiesResponseSchema,
   CreatePropertyBodySchema,
   MyPropertiesQuerySchema,
   PropertyIdParamsSchema,
@@ -28,6 +30,19 @@ registry.registerPath({
   description: 'Public. Only approved (active) listings are returned.',
   request: { query: SearchPropertiesQuerySchema },
   responses: { 200: { description: 'One page of listings', ...json(PropertyPageSchema) }, 400: errorResponse('Invalid filters') },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/properties/compare',
+  tags,
+  summary: 'Compare 2 to 4 listings',
+  description: 'Public. Listings that are no longer available are named in `unavailableIds` instead of failing the request.',
+  request: { query: ComparePropertiesQuerySchema },
+  responses: {
+    200: { description: 'Listings to show side by side', ...json(ComparePropertiesResponseSchema) },
+    400: errorResponse('Fewer than 2, more than 4, repeated or invalid ids'),
+  },
 });
 
 registry.registerPath({

@@ -51,6 +51,7 @@ router.post('/', requireAuth, requireRole('owner'), validate({ body: CreateSchem
 | --- | --- | --- |
 | `GET /cities` | – | Cities for filters / forms |
 | `GET /properties` | – | Search approved listings: `cityId`, `subCity`, `propertyType`, `minPrice`, `maxPrice`, `minBedrooms`, `furnished`, `sort` (`newest`, `price_asc`, `price_desc`), `page`, `pageSize` |
+| `GET /properties/compare?ids=a,b` | – | 2–4 approved listings side by side, in that order: `{ data, unavailableIds }` |
 | `GET /properties/:id` | optional | Approved listings are public; owners/admins also see unpublished ones |
 | `GET /properties/mine` | owner | My listings, any status (`?status=`) |
 | `POST /properties` | owner | Create a draft |
@@ -66,6 +67,19 @@ router.post('/', requireAuth, requireRole('owner'), validate({ body: CreateSchem
 Lifecycle: `draft → pending_review → active` (admin approval) or `rejected`; owners can archive or mark rented
 and resubmit later. **Changing price, deposit, location or type of an approved listing sends it back to
 review** (`sentBackToReview: true`) so details can't be swapped after approval.
+
+### Favorites
+
+Any logged-in user has a private list of up to 100 saved listings.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /favorites` | Saved listings, last saved first: `{ propertyId, savedAt, property }` |
+| `GET /favorites/ids` | Only the ids, to show which hearts are filled |
+| `PUT /favorites/:propertyId` | Save (saving twice is fine) |
+| `DELETE /favorites/:propertyId` | Unsave |
+
+`property` is `null` while a listing is not public (rented, archived, back in review): show "no longer available".
 
 ### Photos
 
@@ -128,7 +142,8 @@ src/
 │   ├── index.ts             # mounts every module under /api/v1
 │   ├── auth/                 # register, login, refresh, logout, me
 │   ├── cities/
-│   ├── properties/           # listings: owner management + public search
+│   ├── favorites/            # saved listings
+│   ├── properties/           # listings: owner management, public search, compare
 │   ├── photos/               # listing photos (Supabase Storage)
 │   ├── admin/                # review queue, users, overview (admin only)
 │   └── health/

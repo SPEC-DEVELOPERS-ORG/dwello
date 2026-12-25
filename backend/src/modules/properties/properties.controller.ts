@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../../shared/errors/AppError.js';
 import type {
+  ComparePropertiesQuery,
   CreatePropertyBody,
   MyPropertiesQuery,
   SearchPropertiesQuery,
@@ -16,6 +17,11 @@ const currentUser = (req: Parameters<RequestHandler>[0]) => {
 
 export const search: RequestHandler = async (req, res) => {
   res.json(await service.search(req.validated?.query as SearchPropertiesQuery));
+};
+
+export const compare: RequestHandler = async (req, res) => {
+  const { ids } = req.validated?.query as ComparePropertiesQuery;
+  res.json(await service.compare(ids));
 };
 
 export const getById: RequestHandler = async (req, res) => {

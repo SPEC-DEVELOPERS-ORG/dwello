@@ -150,6 +150,19 @@ export const findById = async (id: string): Promise<(Property & { ownerId: strin
   return data ? { ...toProperty(data), ownerId: data.owner_id } : null;
 };
 
+/** Public listings among the given ids, in no particular order. */
+export const findActiveByIds = async (ids: string[]): Promise<Property[]> => {
+  if (ids.length === 0) return [];
+  const { data, error } = await getSupabase()
+    .from('properties')
+    .select(SELECT)
+    .in('id', ids)
+    .eq('status', 'active')
+    .returns<PropertyRow[]>();
+  if (error) throwDbError(error);
+  return (data ?? []).map(toProperty);
+};
+
 export const insert = async (ownerId: string, values: PropertyWritable): Promise<Property> => {
   const { data, error } = await getSupabase()
     .from('properties')

@@ -3,6 +3,7 @@ import { optionalAuth, requireAuth, requireRole } from '../../shared/auth/middle
 import { validate } from '../../shared/middleware/validate.js';
 import * as controller from './properties.controller.js';
 import {
+  ComparePropertiesQuerySchema,
   CreatePropertyBodySchema,
   MyPropertiesQuerySchema,
   PropertyIdParamsSchema,
@@ -17,6 +18,7 @@ export const propertiesRouter = Router();
 
 // Public
 propertiesRouter.get('/', validate({ query: SearchPropertiesQuerySchema }), controller.search);
+propertiesRouter.get('/compare', validate({ query: ComparePropertiesQuerySchema }), controller.compare);
 
 // Owner (registered before '/:id' so 'mine' isn't treated as an id)
 propertiesRouter.get('/mine', ...ownerOnly, validate({ query: MyPropertiesQuerySchema }), controller.listMine);
