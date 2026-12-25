@@ -121,6 +121,17 @@ export const MyPropertiesQuerySchema = PaginationQuerySchema.extend({
   status: PropertyStatusSchema.optional(),
 });
 
+export const MAX_COMPARE = 4;
+export const ComparePropertiesQuerySchema = z.object({
+  ids: z
+    .string()
+    .transform((value) => value.split(',').map((id) => id.trim()))
+    .pipe(z.array(z.uuid()).min(2).max(MAX_COMPARE))
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Send each listing only once' })
+    .openapi({ type: 'string', description: `2 to ${MAX_COMPARE} listing ids, separated by commas` }),
+});
+
+export type ComparePropertiesQuery = z.infer<typeof ComparePropertiesQuerySchema>;
 export type SearchPropertiesQuery = z.infer<typeof SearchPropertiesQuerySchema>;
 export type MyPropertiesQuery = z.infer<typeof MyPropertiesQuerySchema>;
 export type PropertySort = (typeof PROPERTY_SORTS)[number];
@@ -165,6 +176,10 @@ export const PropertySchema = registry.register(
 );
 
 export const PropertyResponseSchema = z.object({ data: PropertySchema });
+export const ComparePropertiesResponseSchema = z.object({
+  data: z.array(PropertySchema).openapi({ description: 'In the order of `ids`' }),
+  unavailableIds: z.array(z.uuid()).openapi({ description: 'Listings that do not exist or are not public (any more)' }),
+});
 export const PropertyPageSchema = registry.register('PropertyPage', paginatedSchema(PropertySchema));
 
 export type Property = z.infer<typeof PropertySchema>;

@@ -101,6 +101,8 @@ export const propertiesRepo = {
     const p = store.get(id);
     return p ? { ...view(p), ownerId: p.ownerId } : null;
   },
+  findActiveByIds: async (ids: string[]) =>
+    [...store.values()].filter((p) => ids.includes(p.id) && p.status === 'active').map(view),
   insert: async (ownerId: string, values: PropertyWritable) => {
     const p = seedProperty(ownerId);
     apply(p, { ...values, status: 'draft' });

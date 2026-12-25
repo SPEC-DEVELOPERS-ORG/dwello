@@ -155,6 +155,15 @@ export const search = async (query: SearchPropertiesQuery): Promise<Page<Propert
   return toPage(rows, total, { page, pageSize });
 };
 
+/** Public listings side by side, in the requested order. */
+export const compare = async (ids: string[]): Promise<{ data: Property[]; unavailableIds: string[] }> => {
+  const byId = new Map((await repo.findActiveByIds(ids)).map((property) => [property.id, property]));
+  return {
+    data: ids.flatMap((id) => byId.get(id) ?? []),
+    unavailableIds: ids.filter((id) => !byId.has(id)),
+  };
+};
+
 /**
  * Active listings are public. Other statuses are visible only to the owner and admins;
  * everyone else gets 404.

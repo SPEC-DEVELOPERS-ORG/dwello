@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminRouter } from './admin/index.js';
 import { authRouter } from './auth/index.js';
 import { citiesRouter } from './cities/index.js';
+import { favoritesRouter } from './favorites/index.js';
 import { healthRouter } from './health/index.js';
 import { contactRouter, inquiriesRouter, propertyInquiriesRouter } from './inquiries/index.js';
 import { photosRouter } from './photos/index.js';
@@ -17,6 +18,7 @@ export const apiV1Router = Router();
 
 apiV1Router.use('/health', healthRouter);
 apiV1Router.use('/auth', authRouter);
+apiV1Router.use('/favorites', favoritesRouter);
 apiV1Router.use('/cities', citiesRouter);
 apiV1Router.use('/admin/reports', adminReportsRouter);
 apiV1Router.use('/admin', adminRouter);
