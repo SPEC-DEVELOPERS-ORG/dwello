@@ -52,10 +52,10 @@ it('every admin endpoint refuses anonymous users, renters and owners', async () 
   const endpoints = Object.entries(spec.paths as Record<string, object>)
     .filter(([path]) => path.startsWith('/admin/'))
     .flatMap(([path, methods]) => Object.keys(methods).map((method) => [method, path.replace('{id}', id)] as const));
-  expect(endpoints).toHaveLength(9);
+  expect(endpoints).toHaveLength(12);
 
   for (const [method, path] of endpoints) {
-    const call = () => request(app)[method as 'get' | 'post' | 'put'](`/api/v1${path}`);
+    const call = () => request(app)[method as 'get' | 'post' | 'put' | 'patch'](`/api/v1${path}`);
     expect((await call()).status).toBe(401);
     for (const user of [owner, renter]) expect((await call().set(as(tokenFor(user)))).status).toBe(403);
   }

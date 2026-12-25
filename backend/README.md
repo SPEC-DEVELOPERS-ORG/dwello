@@ -91,6 +91,32 @@ await fetch(`${API}/properties/${id}/photos`, {
 
 Lists use `{ data: [...], pagination: { page, pageSize, total, totalPages } }` (max `pageSize` 50).
 
+## Inquiries (contacting an owner)
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /properties/:id/contact` | logged in | Owner's name, phone and verification (approved listings only) |
+| `POST /properties/:id/inquiries` | renter | Send a message to the owner: `{ message }` |
+| `GET /inquiries/sent` | renter | My inquiries (`?status=`) |
+| `GET /inquiries/received` | owner | Inquiries about my listings (`?status=new`, `?propertyId=`) |
+| `PATCH /inquiries/:id/status` | owner | `{ status: "read" \| "closed" }` |
+
+- The owner's phone is never part of the public listing. Limit: 30 contact requests per hour per user.
+- One open inquiry per renter and listing, max 20 per hour. After the owner closes it, the renter can write again.
+- **The owner sees the renter's name and phone (or the email when there is no phone)**, so they can answer. The
+  frontend should say so next to the send button. There is no chat.
+
+## Reports (scam protection)
+
+`POST /properties/:id/reports` with `{ reason, details? }`; any logged-in user except the listing's owner.
+Reasons: `scam`, `fake_photos`, `wrong_price`, `not_available`, `duplicate`, `other` (needs `details`).
+
+- One open report per user and listing, max 20 per hour. The owner is not told who reported.
+- Listings that were public before can still be reported after the owner hides them.
+- Admins handle reports with the `/admin/reports` endpoints below.
+
+Inquiries and reports require the `20261225000000_inquiries_reports.sql` migration.
+
 ## Admin
 
 All `/admin` endpoints need an admin's token; everyone else gets `403`. They are meant for the dashboard.
@@ -106,6 +132,9 @@ All `/admin` endpoints need an admin's token; everyone else gets `403`. They are
 | `GET /admin/users/:id` | One user |
 | `PUT /admin/users/:id/verification` | Verify an owner: `{ isVerified }` |
 | `POST /admin/users/:id/remove` | Remove permanently: `{ reason }` |
+| `GET /admin/reports` | Reports, newest first: `search` (details, listing title), `reason`, `status`, `propertyId`, `sortDirection`. `?status=open` is the queue |
+| `GET /admin/reports/:id` | One report |
+| `PATCH /admin/reports/:id/status` | `{ status, note? }`; a note only with `resolved` or `dismissed`. Does not change the listing itself |
 
 - **Approve sends back the listing's `updatedAt`.** If the owner changed the listing after the admin opened it, the
   answer is `409 LISTING_CHANGED`: reload and review again. Nobody can swap details right before approval.
@@ -130,6 +159,8 @@ src/
 │   ├── cities/
 │   ├── properties/           # listings: owner management + public search
 │   ├── photos/               # listing photos (Supabase Storage)
+│   ├── inquiries/            # renter → owner messages, owner contact
+│   ├── reports/              # suspicious listings + admin handling
 │   ├── admin/                # review queue, users, overview (admin only)
 │   └── health/
 │       ├── health.routes.ts      # URLs + middleware

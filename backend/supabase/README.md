@@ -37,7 +37,7 @@ cities ──1:N── properties
 | `profiles` | App user, 1:1 with `auth.users` | `role`: `renter` / `owner` / `admin`; `is_verified` for verified owners. Auto-created on sign-up; `admin` can't be self-assigned |
 | `properties` | Rental listings | Rent in ETB/month, city + `sub_city` + `area`, optional lat/lng, bedrooms/bathrooms, amenities. `status` drives moderation |
 | `property_images` | Listing photos | Path in the public Storage bucket `property-images`; `position` 0 = cover photo; max 10 per listing. Written through SQL functions (`add_property_image`, `delete_property_image`, `reorder_property_images`) |
-| `inquiries` | Renter messages to owner about a listing | Owner is found via the property |
+| `inquiries` | Renter messages to owner about a listing | Owner is found via the property. One open inquiry per renter per listing |
 | `reports` | Users flag suspicious listings | One open report per user per listing; admin review fields |
 | `favorites` | Saved listings (for compare) | Composite PK `(user_id, property_id)` |
 
