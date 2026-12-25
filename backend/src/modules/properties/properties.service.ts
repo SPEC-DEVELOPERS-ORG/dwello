@@ -49,6 +49,20 @@ export const loadOwned = async (user: UserProfile, id: string): Promise<StoredPr
   return property;
 };
 
+/** Loads an approved (public) listing; anything else is 404. */
+export const loadActive = async (id: string): Promise<StoredProperty> => {
+  const property = await repo.findById(id);
+  if (property?.status !== 'active') throw notFound();
+  return property;
+};
+
+/** Loads a listing that is or was public. Listings that were never approved are 404. */
+export const loadPublished = async (id: string): Promise<StoredProperty> => {
+  const property = await repo.findById(id);
+  if (!property?.publishedAt) throw notFound();
+  return property;
+};
+
 const currentValue = (property: Property, field: (typeof REVIEW_SENSITIVE_FIELDS)[number]) =>
   field === 'cityId' ? property.city.id : property[field];
 
