@@ -15,6 +15,9 @@ export const toAppError = (error: unknown): never => {
     case 'user_already_exists':
     case 'email_exists':
       throw AppError.conflict('An account with this email already exists');
+    case 'otp_expired':
+      // Supabase uses this code for wrong, used and expired links.
+      throw new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or has expired. Request a new one.');
     case 'weak_password':
       throw AppError.badRequest('Password is too weak');
     case 'email_address_invalid':

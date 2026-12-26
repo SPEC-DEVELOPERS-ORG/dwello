@@ -1,4 +1,7 @@
 import { getSupabase } from '../../config/supabase.js';
+import { UNIQUE_VIOLATION } from '../db/count.js';
+import { throwDbError } from '../db/errors.js';
+import { AppError } from '../errors/AppError.js';
 
 export type UserRole = 'renter' | 'owner' | 'admin';
 
@@ -56,6 +59,20 @@ export const findProfileById = async (id: string, email: string | null): Promise
       createdAt: data.created_at,
     },
   };
+};
+
+/**
+ * Saves a new name and/or phone. The verified badge vouches for both, so changing
+ * them removes it until an admin verifies the owner again.
+ */
+export const updateIdentity = async (id: string, values: { fullName?: string; phone?: string | null }): Promise<void> => {
+  const { error } = await getSupabase()
+    .from('profiles')
+    .update({ full_name: values.fullName, phone: values.phone, is_verified: false, verified_at: null, verified_by: null })
+    .eq('id', id)
+    .is('deleted_at', null);
+  if (error?.code === UNIQUE_VIOLATION) throw AppError.conflict('This phone number is already in use');
+  if (error) throwDbError(error);
 };
 
 /** Finds who (if anyone) uses a phone number, including removed accounts. */
