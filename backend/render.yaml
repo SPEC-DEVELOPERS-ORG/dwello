@@ -1,0 +1,41 @@
+# Render Blueprint for the test backend. Setup steps: DEPLOYMENT.md
+# This file is not in the repository root, so enter "backend/render.yaml" as the Blueprint Path.
+services:
+  - type: web
+    name: dwello-backend
+    runtime: node
+    plan: free
+    region: frankfurt # closest region to Ethiopia
+    branch: staging
+    rootDir: backend
+    # NODE_ENV=production makes npm skip devDependencies, but the build needs TypeScript.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node dist/index.js # not "npm start": the stop signal must reach the server directly
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+      ignoredPaths:
+        - backend/**/*.md
+        - backend/tests/**
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '24' # same as CI
+      - key: TRUST_PROXY
+        value: '3' # check it after the first deploy, see DEPLOYMENT.md
+      - key: API_DOCS_ENABLED
+        value: 'true'
+      - key: API_DOCS_PASSWORD
+        generateValue: true
+      # Render asks for these. Never write the values here.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
