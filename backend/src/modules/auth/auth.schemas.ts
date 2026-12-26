@@ -9,12 +9,15 @@ export const phone = z
   .regex(/^\+?[0-9]{9,15}$/, 'Phone must be 9-15 digits, optionally starting with +')
   .openapi({ example: '+251911223344' });
 
+const newPassword = z.string().min(8).max(72).openapi({ example: 'a-strong-password' });
+const fullName = z.string().trim().min(2).max(120).openapi({ example: 'Abebe Kebede' });
+
 export const RegisterBodySchema = registry.register(
   'RegisterRequest',
   z.object({
     email,
-    password: z.string().min(8).max(72).openapi({ example: 'a-strong-password' }),
-    fullName: z.string().trim().min(2).max(120).openapi({ example: 'Abebe Kebede' }),
+    password: newPassword,
+    fullName,
     phone: phone.optional(),
     role: z
       .enum(['renter', 'owner'])
@@ -35,6 +38,38 @@ export const RefreshBodySchema = registry.register(
   'RefreshRequest',
   z.object({ refreshToken: z.string().min(1) }),
 );
+
+export const UpdateProfileBodySchema = registry.register(
+  'UpdateProfileRequest',
+  z
+    .strictObject({
+      fullName: fullName.optional(),
+      phone: phone.nullable().optional().openapi({ description: 'null removes the phone number' }),
+    })
+    .refine((body) => Object.values(body).some((value) => value !== undefined), { message: 'Send at least one field' }),
+);
+
+export const ChangePasswordBodySchema = registry.register(
+  'ChangePasswordRequest',
+  z
+    .object({ currentPassword: z.string().min(1).max(72), newPassword })
+    .refine((body) => body.currentPassword !== body.newPassword, {
+      path: ['newPassword'],
+      message: 'Choose a password different from the current one',
+    }),
+);
+
+export const ForgotPasswordBodySchema = registry.register('ForgotPasswordRequest', z.object({ email }));
+
+export const ResetPasswordBodySchema = registry.register(
+  'ResetPasswordRequest',
+  z.object({
+    token: z.string().min(1).max(500).openapi({ description: 'The `token` in the link of the reset email' }),
+    newPassword,
+  }),
+);
+
+export const MessageResponseSchema = registry.register('MessageResponse', z.object({ message: z.string() }));
 
 export const UserProfileSchema = registry.register(
   'UserProfile',
@@ -81,6 +116,10 @@ export const MeResponseSchema = registry.register('MeResponse', z.object({ user:
 export type RegisterBody = z.infer<typeof RegisterBodySchema>;
 export type LoginBody = z.infer<typeof LoginBodySchema>;
 export type RefreshBody = z.infer<typeof RefreshBodySchema>;
+export type UpdateProfileBody = z.infer<typeof UpdateProfileBodySchema>;
+export type ChangePasswordBody = z.infer<typeof ChangePasswordBodySchema>;
+export type ForgotPasswordBody = z.infer<typeof ForgotPasswordBodySchema>;
+export type ResetPasswordBody = z.infer<typeof ResetPasswordBodySchema>;
 export type AuthSession = z.infer<typeof AuthSessionSchema>;
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
