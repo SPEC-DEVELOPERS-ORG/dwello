@@ -103,8 +103,28 @@ export interface AdministrativeUser {
   phone: string | null;
   role: UserRole;
   isVerified: boolean;
-  avatarPath: string | null;
+  verifiedAt: string | null;
+  removedAt: string | null;
+  removalReason: string | null;
   createdAt: string;
+}
+
+export interface OwnerPropertyPhoto {
+  id: string;
+  url: string | null;
+  position: number;
+}
+
+export interface OwnerPropertyListing {
+  id: string;
+  title: string;
+  subCity: string | null;
+  area: string | null;
+  city: CitySummary;
+  monthlyRent: number;
+  currency: string;
+  status: PropertyStatus;
+  photos: OwnerPropertyPhoto[];
 }
 
 export interface Report {
@@ -200,7 +220,17 @@ export interface StandardApiError {
 export interface UserListParams {
   search?: string;
   role?: UserRole;
-  verification?: 'verified' | 'unverified';
+  account?: 'active' | 'removed' | 'all';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface UserStatistics {
+  totalUsers: number;
+  owners: number;
+  renters: number;
+  administrators: number;
+  removedAccounts: number;
 }
 
 export interface ReportListParams {

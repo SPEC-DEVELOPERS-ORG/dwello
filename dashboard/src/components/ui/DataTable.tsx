@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import type {
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from 'react';
 
 interface DataTableProps {
   children: ReactNode;
@@ -33,11 +37,26 @@ export function TableBody({ children }: { children: ReactNode }) {
   );
 }
 
-export function TableRow({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
+export function TableRow({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  onClick?: (event: MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>) => void;
+}) {
   return (
     <tr
       onClick={onClick}
-      className={onClick ? 'cursor-pointer transition-colors hover:bg-[#F7F8F5]' : 'transition-colors'}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick(event);
+        }
+      } : undefined}
+      className={onClick
+        ? 'group cursor-pointer outline-none transition-colors hover:bg-[#F7F9F6] focus-visible:bg-[#F2F5F1]'
+        : 'transition-colors'}
     >
       {children}
     </tr>
