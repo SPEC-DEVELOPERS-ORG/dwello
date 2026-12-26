@@ -21,7 +21,7 @@ export const env = {
   trustProxy: parseCount(process.env.TRUST_PROXY),
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, '')) // browsers send origins without a trailing slash
     .filter(Boolean),
   // Swagger UI at /api/docs. On by default outside production; in production it also needs a password.
   apiDocsEnabled:
