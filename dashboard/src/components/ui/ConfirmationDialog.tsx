@@ -26,11 +26,13 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    cancelRef.current?.focus();
+    if (busy) dialogRef.current?.focus();
+    else cancelRef.current?.focus();
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) onCancel();
     };
@@ -49,10 +51,12 @@ export function ConfirmationDialog({
         aria-label="Close confirmation"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
+        tabIndex={-1}
         className="relative w-full max-w-md rounded-lg border border-[#DDE3DD] bg-white p-5 shadow-xl"
       >
         <div className="flex items-start justify-between gap-4">
