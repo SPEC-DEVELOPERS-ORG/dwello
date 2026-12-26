@@ -137,6 +137,36 @@ export interface Report {
   createdAt: string;
 }
 
+export interface ReportPersonSummary {
+  id: string;
+  fullName: string;
+}
+
+export interface AdminReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  property: {
+    id: string;
+    title: string;
+    status: PropertyStatus;
+    city: {
+      id: number;
+      name: string;
+    };
+    subCity: string | null;
+    owner: ReportPersonSummary & {
+      isVerified: boolean;
+    };
+  };
+  reporter: ReportPersonSummary | null;
+  reviewedBy: ReportPersonSummary | null;
+  reviewedAt: string | null;
+  resolutionNote: string | null;
+}
+
 export interface PropertyListParams {
   cityId?: number;
   subCity?: string;
@@ -237,7 +267,18 @@ export interface ReportListParams {
   search?: string;
   reason?: ReportReason;
   status?: ReportStatus;
+  propertyId?: string;
   sortDirection?: 'asc' | 'desc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ReportsOverviewCounts {
+  total: number;
+  open: number;
+  reviewing: number;
+  resolved: number;
+  dismissed: number;
 }
 
 export interface ApprovePropertyParams {
