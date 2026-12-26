@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../shared/auth/middleware.js';
-import { userRateLimit } from '../../shared/middleware/userRateLimit.js';
+import { userRateLimit } from '../../shared/middleware/rateLimit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import * as controller from './reports.controller.js';
 import {

@@ -62,6 +62,8 @@ Only `active` listings appear in public search (partial indexes cover this query
 - The backend must also ban the user in Supabase Auth (`auth.admin.updateUserById(id, { ban_duration })`)
   so they cannot log in.
 
+- Phone numbers are saved in one spelling (`+251911223344`) by a trigger, so `0911223344` counts as the same number.
+
 **2. Sub-cities are free text** (`properties.sub_city`) for now.
 
 **3. Every listing needs admin approval.**

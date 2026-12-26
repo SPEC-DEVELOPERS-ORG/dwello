@@ -32,10 +32,20 @@ export const getSupabase = (): SupabaseClient => {
 };
 
 /**
- * Supabase client with the anon key for user auth flows (sign up, sign in, refresh).
+ * Supabase client for user auth flows (sign up, sign in, refresh).
  * A new client per call, so no session state is ever shared between requests.
+ *
+ * Supabase limits these per IP address and only sees our server's, so one abuser could use up
+ * everyone's limit. With the user's `clientIp` it counts per user. Supabase only accepts that with
+ * a secret key (sb_secret_...) and when "IP address forwarding" is on in the project.
  */
-export const getSupabaseAuthClient = (): SupabaseClient => {
+export const getSupabaseAuthClient = (clientIp?: string): SupabaseClient => {
   assertConfigured();
+  if (clientIp && env.trustProxy > 0 && env.supabase.serviceRoleKey.startsWith('sb_secret_')) {
+    return createClient(env.supabase.url, env.supabase.serviceRoleKey, {
+      ...serverClientOptions,
+      global: { headers: { 'Sb-Forwarded-For': clientIp } },
+    });
+  }
   return createClient(env.supabase.url, env.supabase.anonKey, serverClientOptions);
 };

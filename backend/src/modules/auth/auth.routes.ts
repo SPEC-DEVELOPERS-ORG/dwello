@@ -1,9 +1,6 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
-import { env } from '../../config/env.js';
 import { requireAuth } from '../../shared/auth/middleware.js';
-import { AppError } from '../../shared/errors/AppError.js';
-import { userRateLimit } from '../../shared/middleware/userRateLimit.js';
+import { ipRateLimit, userRateLimit } from '../../shared/middleware/rateLimit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import * as authController from './auth.controller.js';
 import {
@@ -17,14 +14,7 @@ import {
 } from './auth.schemas.js';
 
 /** Brute-force protection for credential endpoints: 20 requests / 15 min per IP. */
-const credentialsLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  skip: () => env.nodeEnv === 'test',
-  handler: (_req, _res, next) => next(AppError.tooManyRequests()),
-});
+const credentialsLimiter = ipRateLimit(20, 15);
 
 export const authRouter = Router();
 

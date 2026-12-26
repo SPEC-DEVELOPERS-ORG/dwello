@@ -18,7 +18,8 @@ Uses its own `.env` (copy `.env.example`). Keep secrets out of version control.
 
 - Base URL: `http://localhost:4000/api/v1`
 - **Swagger UI:** `http://localhost:4000/api/docs` (raw spec: `/api/docs/openapi.json`).
-  Enabled by default outside production; control with `API_DOCS_ENABLED`.
+  Enabled by default outside production (`API_DOCS_ENABLED`). In production it also needs `API_DOCS_PASSWORD`
+  (user `dwello`).
 - Every error uses one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details": ... } }`
 
 ## Authentication
@@ -139,7 +140,8 @@ Lists use `{ data: [...], pagination: { page, pageSize, total, totalPages } }` (
 | `GET /inquiries/received` | owner | Inquiries about my listings (`?status=new`, `?propertyId=`) |
 | `PATCH /inquiries/:id/status` | owner | `{ status: "read" \| "closed" }` |
 
-- The owner's phone is never part of the public listing. Limit: 30 contact requests per hour per user.
+- The owner's phone is never part of the public listing. Limit: 30 contact requests per hour per user,
+  and 100 per hour per IP address.
 - One open inquiry per renter and listing, max 20 per hour. After the owner closes it, the renter can write again.
 - **The owner sees the renter's name and phone (or the email when there is no phone)**, so they can answer. The
   frontend should say so next to the send button. There is no chat.
@@ -187,6 +189,28 @@ update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
+## Security
+
+| Protection | Details |
+| --- | --- |
+| Rate limits per IP | Whole API: 600 / 5 min. Login, register, forgot and reset password: 20 / 15 min. Owner contact: 100 / hour |
+| Rate limits per user | Owner contact 30, inquiries 20, reports 20, new listings 30, photo uploads 100, profile edits 20, password changes 10 (per hour) |
+| Phone numbers | `0911223344`, `251911223344` and `+251 911 22 33 44` are the same number and saved as `+251911223344`, so a removed user can't return with another spelling |
+| Caching | Responses for logged-in users and `/auth` are sent with `Cache-Control: no-store` |
+| Logs | One line per request with `requestId`, status, time and user id. Never bodies, query strings, passwords, tokens, emails or phones |
+
+- Every response has an `X-Request-Id` header. Ask a user for it to find their request in the logs.
+- Over a limit, the answer is `429 TOO_MANY_REQUESTS` with a `Retry-After` header (seconds).
+- Limits are counted in memory. Running more than one server needs a shared store (for example Redis).
+
+**When deploying:**
+
+1. Set `TRUST_PROXY` to the number of proxies in front of the server (usually `1`). With `0` every visitor shares one
+   limit; too high lets visitors fake their address.
+2. Use a Supabase **secret key** (`sb_secret_...`) and turn on **IP address forwarding** in the Supabase Auth rate
+   limit settings. Supabase allows about 30 sign-ups and password resets per 5 minutes per IP address, and without
+   this it only sees the server's address, so all users share that limit.
+
 ## Folder structure (modules)
 
 ```
@@ -214,7 +238,8 @@ src/
 │   ├── db/                       # database errors -> API errors, count helpers
 │   ├── http/pagination.ts        # page/pageSize query + paginated responses
 │   ├── errors/AppError.ts        # throw AppError.notFound(), .forbidden(), ...
-│   └── middleware/               # errorHandler, validate (zod)
+│   ├── logger.ts, phone.ts       # logging, one spelling per phone number
+│   └── middleware/               # errorHandler, validate (zod), rate limits, request log
 ├── docs/                    # OpenAPI registry + Swagger UI
 ├── config/                  # env, Supabase client
 ├── app.ts                   # Express app

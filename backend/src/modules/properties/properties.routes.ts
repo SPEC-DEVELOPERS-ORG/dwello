@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { optionalAuth, requireAuth, requireRole } from '../../shared/auth/middleware.js';
+import { userRateLimit } from '../../shared/middleware/rateLimit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import * as controller from './properties.controller.js';
 import {
@@ -22,7 +23,13 @@ propertiesRouter.get('/compare', validate({ query: ComparePropertiesQuerySchema 
 
 // Owner (registered before '/:id' so 'mine' isn't treated as an id)
 propertiesRouter.get('/mine', ...ownerOnly, validate({ query: MyPropertiesQuerySchema }), controller.listMine);
-propertiesRouter.post('/', ...ownerOnly, validate({ body: CreatePropertyBodySchema }), controller.create);
+propertiesRouter.post(
+  '/',
+  ...ownerOnly,
+  userRateLimit(30),
+  validate({ body: CreatePropertyBodySchema }),
+  controller.create,
+);
 propertiesRouter.patch(
   '/:id',
   ...ownerOnly,

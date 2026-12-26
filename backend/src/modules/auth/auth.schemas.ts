@@ -1,13 +1,20 @@
 import { z } from 'zod';
 import { registry } from '../../docs/registry.js';
+import { normalizePhone } from '../../shared/phone.js';
 
 const email = z.email().max(254).openapi({ example: 'abebe@example.com' });
 
-// Same format as the database check on profiles.phone (e.g. +251911223344).
+// Any usual spelling is accepted; it is saved and returned as +251911223344.
 export const phone = z
   .string()
-  .regex(/^\+?[0-9]{9,15}$/, 'Phone must be 9-15 digits, optionally starting with +')
-  .openapi({ example: '+251911223344' });
+  .max(25)
+  .transform((value, ctx) => {
+    const normalized = normalizePhone(value);
+    if (normalized) return normalized;
+    ctx.addIssue({ code: 'custom', message: 'Enter a phone number like 0911223344 or +251911223344' });
+    return z.NEVER;
+  })
+  .openapi({ type: 'string', example: '0911223344', description: 'Saved and returned as +251911223344' });
 
 const newPassword = z.string().min(8).max(72).openapi({ example: 'a-strong-password' });
 const fullName = z.string().trim().min(2).max(120).openapi({ example: 'Abebe Kebede' });

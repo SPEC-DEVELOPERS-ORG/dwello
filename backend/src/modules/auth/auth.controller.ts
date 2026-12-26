@@ -13,16 +13,16 @@ import type {
 import * as authService from './auth.service.js';
 
 export const register: RequestHandler = async (req, res) => {
-  const result = await authService.register(req.validated?.body as RegisterBody);
+  const result = await authService.register(req.validated?.body as RegisterBody, req.ip);
   res.status(201).json(result);
 };
 
 export const login: RequestHandler = async (req, res) => {
-  res.json(await authService.login(req.validated?.body as LoginBody));
+  res.json(await authService.login(req.validated?.body as LoginBody, req.ip));
 };
 
 export const refresh: RequestHandler = async (req, res) => {
-  res.json(await authService.refresh(req.validated?.body as RefreshBody));
+  res.json(await authService.refresh(req.validated?.body as RefreshBody, req.ip));
 };
 
 export const logout: RequestHandler = async (req, res) => {
@@ -40,14 +40,14 @@ export const updateMe: RequestHandler = async (req, res) => {
 };
 
 export const changePassword: RequestHandler = async (req, res) => {
-  res.json(await authService.changePassword(currentUser(req), req.validated?.body as ChangePasswordBody));
+  res.json(await authService.changePassword(currentUser(req), req.validated?.body as ChangePasswordBody, req.ip));
 };
 
 export const forgotPassword: RequestHandler = (req, res) => {
-  authService.forgotPassword(req.validated?.body as ForgotPasswordBody);
+  authService.forgotPassword(req.validated?.body as ForgotPasswordBody, req.ip);
   res.status(202).json({ message: 'If an account uses this email, a reset link is on its way.' });
 };
 
 export const resetPassword: RequestHandler = async (req, res) => {
-  res.json(await authService.resetPassword(req.validated?.body as ResetPasswordBody));
+  res.json(await authService.resetPassword(req.validated?.body as ResetPasswordBody, req.ip));
 };

@@ -13,6 +13,7 @@ vi.mock('../src/config/supabase.js', async () => {
 });
 
 const { createApp } = await import('../src/app.js');
+const { logger } = await import('../src/shared/logger.js');
 const app = createApp({ apiDocs: true });
 const api = '/api/v1/auth';
 const oldPassword = 'secret-pass-1';
@@ -60,6 +61,12 @@ describe('PATCH /auth/me', () => {
     expect(state.profiles[0]).toMatchObject({ phone: '+251911000001', is_verified: true });
   });
 
+  it('sees through other spellings of a phone number', async () => {
+    seedUser('b@example.com', oldPassword, { phone: '+251911000004', deleted_at: '2026-12-20T00:00:00Z' });
+    expect((await patch({ phone: '0911000004' })).status).toBe(409);
+    expect((await patch({ phone: '0911 00 00 01' })).body.user).toMatchObject({ phone: '+251911000001', isVerified: true });
+  });
+
   it('rejects empty, invalid and protected fields', async () => {
     for (const body of [{}, { fullName: 'A' }, { phone: 'abc' }, { role: 'admin' }, { fullName: 'Good Name', isVerified: true }]) {
       expect((await patch(body)).status).toBe(400);
@@ -104,7 +111,7 @@ describe('forgot and reset password', () => {
     request(app).post(`${api}/reset-password`).send({ token: t, newPassword: password });
 
   it('answers the same for known, unknown and failing emails', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(logger, 'error');
     const known = await forgot(user.email);
     const unknown = await forgot('nobody@example.com');
     authClient.auth.resetPasswordForEmail.mockResolvedValueOnce({

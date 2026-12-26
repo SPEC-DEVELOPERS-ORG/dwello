@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { RequestHandler } from 'express';
 import { getSupabase } from '../../config/supabase.js';
 import { AppError } from '../errors/AppError.js';
@@ -14,6 +15,10 @@ const authenticate = async (req: Parameters<RequestHandler>[0], token: string) =
   const { data, error } = await getSupabase().auth.getUser(token);
   // Removed accounts are also banned in Supabase Auth, which refuses the token before we see the profile.
   if (error?.code === 'user_banned') throw AppError.accountRemoved();
+  // Supabase is down: a 401 would make clients log their users out.
+  if (isAuthRetryableFetchError(error)) {
+    throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Login is temporarily unavailable, please try again');
+  }
   if (error || !data.user) throw AppError.unauthorized('Invalid or expired access token');
 
   const record = await findProfileById(data.user.id, data.user.email ?? null);

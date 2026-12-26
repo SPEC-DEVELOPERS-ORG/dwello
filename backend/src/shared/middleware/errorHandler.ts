@@ -1,12 +1,13 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { isProduction } from '../../config/env.js';
 import { AppError } from '../errors/AppError.js';
+import { errorFields, logger } from '../logger.js';
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(AppError.notFound(`Route ${req.method} ${req.originalUrl} not found`));
 };
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.status).json({
       error: { code: err.code, message: err.message, ...(err.details !== undefined && { details: err.details }) },
@@ -32,7 +33,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  console.error(err);
+  logger.error('Unexpected error', { requestId: req.id, ...errorFields(err) });
   res.status(500).json({
     error: {
       code: 'INTERNAL_ERROR',
