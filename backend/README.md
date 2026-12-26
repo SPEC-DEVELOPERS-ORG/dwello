@@ -32,9 +32,33 @@ Login is handled by the backend (Supabase Auth behind it); the frontend and dash
 | `POST /auth/refresh` | – | Refresh token → new session |
 | `POST /auth/logout` | Bearer | Revoke all sessions of the user |
 | `GET /auth/me` | Bearer | Current user profile |
+| `PATCH /auth/me` | Bearer | Edit `fullName` and/or `phone` (`null` removes the phone) |
+| `POST /auth/change-password` | Bearer | `currentPassword` + `newPassword` → `{ user, session }` |
+| `POST /auth/forgot-password` | – | Emails a reset link; same answer whether or not the account exists |
+| `POST /auth/reset-password` | – | `token` from the link + `newPassword` → `{ user, session }` |
 
 Clients send `Authorization: Bearer <session.accessToken>`. Removed/banned accounts get `403 ACCOUNT_REMOVED`.
-Register and login are rate-limited (20 requests / 15 min per IP).
+Register, login, forgot and reset password are rate-limited (20 requests / 15 min per IP).
+
+- **A verified owner who changes their name or phone loses the verified badge** until an admin verifies them again,
+  so nobody can get verified as one person and then pose as another.
+- Changing or resetting a password logs out every device; clients must store the returned session.
+
+### Password reset emails (one-time setup in Supabase)
+
+Supabase sends the emails, so no email code or key lives in this backend. Its built-in service only reaches team
+members (2 emails per hour), so real users need a provider:
+
+1. **Authentication → Emails → SMTP Settings:** enter the SMTP details of a provider (for example Brevo or Resend).
+2. **Authentication → URL Configuration:** set *Site URL* to the frontend address.
+3. **Authentication → Emails → Reset password:** make the link in the template
+
+   ```html
+   <a href="{{ .SiteURL }}/reset-password?token={{ .TokenHash }}">Reset password</a>
+   ```
+
+The frontend's `/reset-password` page sends that token to `POST /auth/reset-password` **when the user submits the
+form**, not when the page opens, because the token works once.
 
 Protecting routes in a module (`optionalAuth` allows anonymous requests but still loads the user when a token is sent):
 

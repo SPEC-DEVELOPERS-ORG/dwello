@@ -31,6 +31,8 @@ export const state = {
   tokens: new Map<string, string>(),
   /** refresh token -> user id */
   refreshTokens: new Map<string, string>(),
+  /** emailed reset token -> user id */
+  resetTokens: new Map<string, string>(),
   emailConfirmation: false,
   revoked: [] as string[],
   /** user ids banned in Supabase Auth */
@@ -46,6 +48,7 @@ export const resetFakeSupabase = () => {
   state.profiles = [];
   state.tokens.clear();
   state.refreshTokens.clear();
+  state.resetTokens.clear();
   state.emailConfirmation = false;
   state.revoked = [];
   state.banned.clear();
@@ -107,6 +110,25 @@ const profilesQuery = () => {
   const filters: [string, unknown][] = [];
   const builder = {
     select: () => builder,
+    update: (values: Partial<FakeProfileRow>) => {
+      const update = {
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return update;
+        },
+        is: async (column: string, value: unknown) => {
+          filters.push([column, value]);
+          const row = state.profiles.find((p) => filters.every(([c, v]) => p[c as keyof FakeProfileRow] === v));
+          // Like the unique index on profiles.phone.
+          if (values.phone && state.profiles.some((p) => p !== row && p.phone === values.phone)) {
+            return { error: { code: '23505', message: 'duplicate key' } };
+          }
+          if (row) Object.assign(row, Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)));
+          return { error: null };
+        },
+      };
+      return update;
+    },
     eq: (column: string, value: unknown) => {
       filters.push([column, value]);
       return builder;
@@ -153,6 +175,10 @@ export const adminClient = {
         : { data: { user: null }, error: authError('invalid JWT', 401, 'bad_jwt') };
     }),
     admin: {
+      updateUserById: vi.fn(async (id: string, { password }: { password: string }) => {
+        state.users.find((u) => u.id === id)!.password = password;
+        return { data: {}, error: null };
+      }),
       signOut: vi.fn(async (token: string) => {
         const userId = state.tokens.get(token);
         for (const [t, id] of state.tokens) if (id === userId) state.tokens.delete(t);
@@ -184,6 +210,17 @@ export const authClient = {
       if (!user) return { data: { user: null, session: null }, error: authError('Invalid login credentials', 400, 'invalid_credentials') };
       if (!user.confirmed) return { data: { user: null, session: null }, error: authError('Email not confirmed', 400, 'email_not_confirmed') };
       return { data: { user: { id: user.id, email }, session: issueSession(user) }, error: null };
+    }),
+    resetPasswordForEmail: vi.fn(async (email: string): Promise<{ data: object; error: AuthApiError | null }> => {
+      const user = state.users.find((u) => u.email === email);
+      if (user) state.resetTokens.set(`reset-${user.id}`, user.id);
+      return { data: {}, error: null };
+    }),
+    verifyOtp: vi.fn(async ({ token_hash }: { token_hash: string; type: string }) => {
+      const user = state.users.find((u) => u.id === state.resetTokens.get(token_hash));
+      state.resetTokens.delete(token_hash);
+      if (!user) return { data: { user: null, session: null }, error: authError('Email link is invalid or has expired', 403, 'otp_expired') };
+      return { data: { user: { id: user.id, email: user.email }, session: issueSession(user) }, error: null };
     }),
     refreshSession: vi.fn(async ({ refresh_token }: { refresh_token: string }) => {
       const userId = state.refreshTokens.get(refresh_token);
