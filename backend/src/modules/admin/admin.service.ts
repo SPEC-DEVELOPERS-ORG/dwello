@@ -1,6 +1,7 @@
 import type { UserProfile } from '../../shared/auth/profile.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { toPage, type Page } from '../../shared/http/pagination.js';
+import { errorFields, logger } from '../../shared/logger.js';
 import * as repo from './admin.repository.js';
 import type { AdminPropertiesQuery, AdminProperty, AdminUser, AdminUsersQuery } from './admin.schemas.js';
 
@@ -79,7 +80,7 @@ export const removeUser = async (admin: UserProfile, id: string, reason: string)
   try {
     await repo.banLogin(id);
   } catch (error) {
-    console.error(`Account ${id} was removed, but the Supabase Auth ban failed`, error);
+    logger.error('Account was removed, but the Supabase Auth ban failed', { userId: id, ...errorFields(error) });
   }
   return getUser(id);
 };

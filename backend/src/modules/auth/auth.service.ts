@@ -2,6 +2,7 @@ import { isAuthSessionMissingError, type Session } from '@supabase/supabase-js';
 import { getSupabase, getSupabaseAuthClient } from '../../config/supabase.js';
 import { findPhoneUsage, findProfileById, updateIdentity, type UserProfile } from '../../shared/auth/profile.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { logger } from '../../shared/logger.js';
 import { toAppError } from './auth.errors.js';
 import type {
   AuthSession,
@@ -27,7 +28,7 @@ const toAuthSession = (session: Session): AuthSession => ({
 const revokeSessions = async (accessToken: string) => {
   const { error } = await getSupabase().auth.admin.signOut(accessToken, 'global');
   // Supabase already ended the sessions itself, e.g. after a password change.
-  if (error && !isAuthSessionMissingError(error)) console.warn('Failed to revoke session:', error.message);
+  if (error && !isAuthSessionMissingError(error)) logger.warn('Failed to revoke session', { reason: error.message });
 };
 
 /**
@@ -44,7 +45,7 @@ const requireActiveProfile = async (session: Session): Promise<UserProfile> => {
   return record.profile;
 };
 
-export const register = async (body: RegisterBody): Promise<RegisterResponse> => {
+export const register = async (body: RegisterBody, ip?: string): Promise<RegisterResponse> => {
   if (body.phone) {
     const usage = await findPhoneUsage(body.phone);
     if (usage === 'removed') throw AppError.accountRemoved();
@@ -52,7 +53,7 @@ export const register = async (body: RegisterBody): Promise<RegisterResponse> =>
   }
 
   // The database trigger creates the profile from this metadata ('admin' is never accepted).
-  const { data, error } = await getSupabaseAuthClient().auth.signUp({
+  const { data, error } = await getSupabaseAuthClient(ip).auth.signUp({
     email: body.email,
     password: body.password,
     options: { data: { full_name: body.fullName, phone: body.phone, role: body.role } },
@@ -71,16 +72,16 @@ export const register = async (body: RegisterBody): Promise<RegisterResponse> =>
   };
 };
 
-export const login = async (body: LoginBody): Promise<LoginResponse> => {
-  const { data, error } = await getSupabaseAuthClient().auth.signInWithPassword(body);
+export const login = async (body: LoginBody, ip?: string): Promise<LoginResponse> => {
+  const { data, error } = await getSupabaseAuthClient(ip).auth.signInWithPassword(body);
   if (error) toAppError(error);
   if (!data.session) throw AppError.unauthorized('Invalid email or password');
 
   return { user: await requireActiveProfile(data.session), session: toAuthSession(data.session) };
 };
 
-export const refresh = async (body: RefreshBody): Promise<LoginResponse> => {
-  const { data, error } = await getSupabaseAuthClient().auth.refreshSession({
+export const refresh = async (body: RefreshBody, ip?: string): Promise<LoginResponse> => {
+  const { data, error } = await getSupabaseAuthClient(ip).auth.refreshSession({
     refresh_token: body.refreshToken,
   });
   if (error) toAppError(error);
@@ -111,17 +112,21 @@ export const updateProfile = async (user: UserProfile, body: UpdateProfileBody):
 };
 
 /** Sets the password, logs out every device and starts a new session. */
-const replacePassword = async (session: Session, newPassword: string): Promise<LoginResponse> => {
+const replacePassword = async (session: Session, newPassword: string, ip?: string): Promise<LoginResponse> => {
   const { id, email } = session.user;
   const { error } = await getSupabase().auth.admin.updateUserById(id, { password: newPassword });
   if (error) toAppError(error);
   await revokeSessions(session.access_token);
-  return login({ email: email ?? '', password: newPassword });
+  return login({ email: email ?? '', password: newPassword }, ip);
 };
 
-export const changePassword = async (user: UserProfile, body: ChangePasswordBody): Promise<LoginResponse> => {
+export const changePassword = async (
+  user: UserProfile,
+  body: ChangePasswordBody,
+  ip?: string,
+): Promise<LoginResponse> => {
   // A stolen access token alone is not enough to take over the account.
-  const { data, error } = await getSupabaseAuthClient().auth.signInWithPassword({
+  const { data, error } = await getSupabaseAuthClient(ip).auth.signInWithPassword({
     email: user.email ?? '',
     password: body.currentPassword,
   });
@@ -131,25 +136,25 @@ export const changePassword = async (user: UserProfile, body: ChangePasswordBody
   }
   if (error) toAppError(error);
   if (!data.session) throw AppError.unauthorized();
-  return replacePassword(data.session, body.newPassword);
+  return replacePassword(data.session, body.newPassword, ip);
 };
 
 /**
  * Asks Supabase to email a reset link. Not awaited, and failures are only logged:
  * neither the answer nor its timing may tell whether an account exists.
  */
-export const forgotPassword = (body: ForgotPasswordBody): void => {
-  const failed = (reason: unknown) => console.error('Password reset email failed:', reason);
-  getSupabaseAuthClient()
+export const forgotPassword = (body: ForgotPasswordBody, ip?: string): void => {
+  const failed = (reason: unknown) => logger.error('Password reset email failed', { reason });
+  getSupabaseAuthClient(ip)
     .auth.resetPasswordForEmail(body.email)
     .then(({ error }) => error && failed(error.code ?? error.message), failed);
 };
 
-export const resetPassword = async (body: ResetPasswordBody): Promise<LoginResponse> => {
+export const resetPassword = async (body: ResetPasswordBody, ip?: string): Promise<LoginResponse> => {
   // Works once; the link proves the user can read the account's email.
-  const { data, error } = await getSupabaseAuthClient().auth.verifyOtp({ token_hash: body.token, type: 'recovery' });
+  const { data, error } = await getSupabaseAuthClient(ip).auth.verifyOtp({ token_hash: body.token, type: 'recovery' });
   if (error) toAppError(error);
   if (!data.session) throw AppError.unauthorized();
   await requireActiveProfile(data.session);
-  return replacePassword(data.session, body.newPassword);
+  return replacePassword(data.session, body.newPassword, ip);
 };

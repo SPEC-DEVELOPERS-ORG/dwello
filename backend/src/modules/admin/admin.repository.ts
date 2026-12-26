@@ -171,7 +171,11 @@ const filteredUsers = (filters: UserFilters, head = false) => {
   if (filters.verification) query = query.eq('role', 'owner').eq('is_verified', filters.verification === 'verified');
   if (filters.account === 'active') query = query.is('deleted_at', null);
   if (filters.account === 'removed') query = query.not('deleted_at', 'is', null);
-  if (filters.search) query = query.ilike('search_text', `%${escapeLike(filters.search)}%`);
+  if (filters.search) {
+    // Phones are stored as +251911223344; also find them by 0911223344.
+    const text = /^0[0-9]+$/.test(filters.search) ? filters.search.slice(1) : filters.search;
+    query = query.ilike('search_text', `%${escapeLike(text)}%`);
+  }
   return query;
 };
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getSupabase } from '../../config/supabase.js';
+import { errorFields, logger } from '../../shared/logger.js';
 
 /** Files in Supabase Storage. The only place that knows about the bucket. */
 const BUCKET = 'property-images';
@@ -29,6 +30,6 @@ export const removeFiles = async (paths: string[]): Promise<void> => {
     const { error } = await bucket().remove(paths);
     if (error) throw error;
   } catch (error) {
-    console.error('Could not remove photo files from storage', paths, error);
+    logger.error('Could not remove photo files from storage', { paths, ...errorFields(error) });
   }
 };
