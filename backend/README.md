@@ -205,11 +205,24 @@ where id = (select id from auth.users where email = 'you@example.com');
 
 **When deploying:**
 
-1. Set `TRUST_PROXY` to the number of proxies in front of the server (usually `1`). With `0` every visitor shares one
-   limit; too high lets visitors fake their address.
+1. Set `TRUST_PROXY` to the number of proxies in front of the server (it differs per host). With `0` every visitor
+   shares one limit; too high lets visitors fake their address. [DEPLOYMENT.md](./DEPLOYMENT.md) shows how to check it.
 2. Use a Supabase **secret key** (`sb_secret_...`) and turn on **IP address forwarding** in the Supabase Auth rate
    limit settings. Supabase allows about 30 sign-ups and password resets per 5 minutes per IP address, and without
    this it only sees the server's address, so all users share that limit.
+
+## Deployment and demo data
+
+[DEPLOYMENT.md](./DEPLOYMENT.md) explains how to put the backend online on Render ([`render.yaml`](./render.yaml)).
+
+- In production the server **refuses to start** when a Supabase setting is missing or wrong, so a bad deployment never
+  replaces a working one.
+- When the host stops the server, it finishes open requests first (up to 25 seconds).
+
+`npm run demo:seed` fills the Supabase project in `.env` with 2 owners, 1 renter and 12 listings in every review state,
+with drawn pictures, an inquiry and a report. Set `DEMO_PASSWORD` first; at least one admin must exist (see Admin).
+`npm run demo:remove` deletes the demo accounts and everything they own, and nothing else. Do not use it on the real
+production database.
 
 ## Folder structure (modules)
 
@@ -241,7 +254,8 @@ src/
 │   ├── logger.ts, phone.ts       # logging, one spelling per phone number
 │   └── middleware/               # errorHandler, validate (zod), rate limits, request log
 ├── docs/                    # OpenAPI registry + Swagger UI
-├── config/                  # env, Supabase client
+├── scripts/demo/            # demo data (npm run demo:seed / demo:remove)
+├── config/                  # env, configuration check, Supabase client
 ├── app.ts                   # Express app
 └── index.ts                 # starts the server
 ```
@@ -276,6 +290,7 @@ npm run typecheck && npm test && npm run build
 | `npm run build` / `npm start` | Compile to `dist/` / run compiled server |
 | `npm run typecheck` | Type-check without emitting |
 | `npm test` | Run tests (vitest + supertest) |
+| `npm run demo:seed` / `npm run demo:remove` | Add / delete demo accounts and listings |
 
 ## Status
 

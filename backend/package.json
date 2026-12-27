@@ -13,6 +13,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "demo:seed": "tsx src/scripts/demo/index.ts seed",
+    "demo:remove": "tsx src/scripts/demo/index.ts remove",
     "test": "vitest run",
     "test:watch": "vitest"
   },
