@@ -1,5 +1,12 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from './dialog.tsx';
 
 interface ConfirmationDialogProps {
   open: boolean;
@@ -24,56 +31,67 @@ export function ConfirmationDialog({
   onConfirm,
   onCancel,
 }: ConfirmationDialogProps) {
-  const titleId = useId();
-  const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const focusBeforeDialogRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     if (busy) dialogRef.current?.focus();
     else cancelRef.current?.focus();
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [open, busy, onCancel]);
-
-  if (!open) return null;
+  }, [open, busy]);
 
   return (
-    <div className="fixed inset-0 z-70 grid place-items-center p-4">
-      <button
-        type="button"
-        className="absolute inset-0 bg-[#17211D]/40"
-        onClick={() => !busy && onCancel()}
-        aria-label="Close confirmation"
-      />
-      <div
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !busy) onCancel();
+      }}
+    >
+      <DialogContent
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-lg border border-[#DDE3DD] bg-white p-5 shadow-xl"
+        className="max-w-md"
+        onOpenAutoFocus={(event) => {
+          const activeElement = document.activeElement;
+          focusBeforeDialogRef.current =
+            activeElement instanceof HTMLElement ? activeElement : null;
+          event.preventDefault();
+          if (busy) dialogRef.current?.focus();
+          else cancelRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const previousFocus = focusBeforeDialogRef.current;
+          if (previousFocus?.isConnected) {
+            globalThis.requestAnimationFrame(() => {
+              if (previousFocus.isConnected) previousFocus.focus();
+            });
+          }
+        }}
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold text-[#17211D]">{title}</h2>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="grid size-9 shrink-0 place-items-center rounded-md text-[#68736D] outline-none hover:bg-[#F7F8F5] focus-visible:ring-2 focus-visible:ring-[#2F654D]"
-            aria-label="Close"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <DialogTitle className="text-lg font-semibold text-[#17211D]">{title}</DialogTitle>
+          <DialogClose asChild>
+            <button
+              type="button"
+              disabled={busy}
+              className="grid size-9 shrink-0 place-items-center rounded-md text-[#68736D] outline-none hover:bg-[#F7F8F5] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
+              aria-label="Close"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </DialogClose>
         </div>
-        <div id={descriptionId} className="mt-2 text-sm leading-6 text-[#68736D]">
-          {description}
-        </div>
+        <DialogDescription asChild>
+          <div className="text-sm leading-6 text-[#68736D]">{description}</div>
+        </DialogDescription>
         <div className="mt-6 flex justify-end gap-2">
           <button
             ref={cancelRef}
@@ -97,7 +115,7 @@ export function ConfirmationDialog({
             {busy ? 'Please wait...' : confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

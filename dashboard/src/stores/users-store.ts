@@ -119,7 +119,7 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
         statisticsError: normalizeError(
           error,
           'USER_STATISTICS_FAILED',
-          'Unable to load demo statistics.',
+          'Unable to load user statistics.',
         ),
       });
     }

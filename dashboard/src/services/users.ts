@@ -2,6 +2,7 @@ import {
   selectPropertiesProvider,
   type PropertiesProviderMode,
 } from './properties-provider-selection.ts';
+import { ApiError } from '../lib/api/api-errors.ts';
 import { getApiUser, listApiUsers, setApiUserVerification } from './providers/api-users.ts';
 import { getMockUserStatistics } from './providers/mock-user-statistics.ts';
 import { getMockUser, listMockOwnerProperties, listMockUsers, setMockUserVerification } from './providers/mock-users.ts';
@@ -22,7 +23,14 @@ export const usersService = {
   get(userId: string): Promise<AdministrativeUser> {
     return providerMode === 'mock' ? getMockUser(userId) : getApiUser(userId);
   },
-  getStatistics(): Promise<UserStatistics> {
+  async getStatistics(): Promise<UserStatistics> {
+    if (providerMode !== 'mock') {
+      throw new ApiError(
+        501,
+        'USER_STATISTICS_UNAVAILABLE',
+        'User statistics are not available in API mode.',
+      );
+    }
     return getMockUserStatistics();
   },
   setVerification(userId: string, isVerified: boolean): Promise<AdministrativeUser> {
