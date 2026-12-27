@@ -4,7 +4,7 @@ import { useAuthStore } from '../../stores/auth-store.ts';
 
 interface HeaderProps {
   title: string;
-  onOpenNavigation: () => void;
+  onOpenNavigation: (trigger: HTMLButtonElement) => void;
 }
 
 export function Header({ title, onOpenNavigation }: HeaderProps) {
@@ -22,7 +22,7 @@ export function Header({ title, onOpenNavigation }: HeaderProps) {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={onOpenNavigation}
+          onClick={(event) => onOpenNavigation(event.currentTarget)}
           className="grid size-10 place-items-center rounded-md border border-[#DDE3DD] text-[#17211D] outline-none hover:bg-[#F7F8F5] focus-visible:ring-2 focus-visible:ring-[#2F654D] lg:hidden"
           aria-label="Open navigation"
           aria-haspopup="dialog"

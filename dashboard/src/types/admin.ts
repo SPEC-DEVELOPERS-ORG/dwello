@@ -127,16 +127,6 @@ export interface OwnerPropertyListing {
   photos: OwnerPropertyPhoto[];
 }
 
-export interface Report {
-  id: string;
-  propertyId: string;
-  reporterId: string | null;
-  reason: ReportReason;
-  details?: string;
-  status: ReportStatus;
-  createdAt: string;
-}
-
 export interface ReportPersonSummary {
   id: string;
   fullName: string;
@@ -167,19 +157,6 @@ export interface AdminReport {
   resolutionNote: string | null;
 }
 
-export interface PropertyListParams {
-  cityId?: number;
-  subCity?: string;
-  propertyType?: PropertyType;
-  minPrice?: number;
-  maxPrice?: number;
-  minBedrooms?: number;
-  furnished?: boolean;
-  sort?: 'newest' | 'price_asc' | 'price_desc';
-  page?: number;
-  pageSize?: number;
-}
-
 export interface AdminPropertyListParams {
   search?: string;
   status?: PropertyStatus;
@@ -196,14 +173,6 @@ export interface PropertiesPageResult {
   pagination: PaginationMeta;
   totalProperties: number;
   pendingPropertyCount: number;
-}
-
-export interface ApproveAdministrativePropertyResult {
-  property: AdministrativePropertyDetail;
-}
-
-export interface RejectAdministrativePropertyResult {
-  property: AdministrativePropertyDetail;
 }
 
 export interface PropertyImage {
@@ -280,35 +249,6 @@ export interface ReportsOverviewCounts {
   resolved: number;
   dismissed: number;
 }
-
-export interface ApprovePropertyParams {
-  propertyId: string;
-}
-
-export interface RejectPropertyParams {
-  propertyId: string;
-  reason: string;
-}
-
-export interface UpdateReportStatusParams {
-  reportId: string;
-  status: ReportStatus;
-}
-
-export type AdminOperationErrorCode =
-  | 'NOT_FOUND'
-  | 'INVALID_OPERATION'
-  | 'VALIDATION_ERROR';
-
-export interface AdminOperationError {
-  code: AdminOperationErrorCode;
-  message: string;
-  field?: string;
-}
-
-export type OperationResult<T> =
-  | { success: true; data: T }
-  | { success: false; error: AdminOperationError };
 
 export interface OverviewPropertySummary {
   id: string;

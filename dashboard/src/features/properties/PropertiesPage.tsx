@@ -201,7 +201,6 @@ export function PropertiesPage() {
       title: 'Property approved',
       message: `“${property?.title ?? 'The property'}” is now active.`,
     });
-    closeProperty();
     refreshList();
     void fetchOverview();
     return true;
@@ -216,7 +215,6 @@ export function PropertiesPage() {
       title: 'Property rejected',
       message: `“${property?.title ?? 'The property'}” was rejected with a saved reason.`,
     });
-    closeProperty();
     refreshList();
     void fetchOverview();
     return true;

@@ -255,12 +255,12 @@ export function UsersPage() {
       </div>
 
       {statisticsLoading ? (
-        <LoadingState label="Loading demo statistics" />
+        <LoadingState label="Loading user statistics" />
       ) : statisticsError ? (
         <ErrorState
-          title="Unable to load demo statistics"
+          title={source === 'api' ? 'User statistics unavailable' : 'Unable to load user statistics'}
           message={statisticsError.message}
-          onRetry={() => void fetchStatistics()}
+          onRetry={source === 'mock' ? () => void fetchStatistics() : undefined}
         />
       ) : statistics ? (
         <UserStatistics statistics={statistics} />
