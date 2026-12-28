@@ -27,6 +27,7 @@ interface PropertiesStoreState {
   approveProperty: (propertyId: string) => Promise<boolean>;
   rejectProperty: (propertyId: string, reason: string) => Promise<boolean>;
   clearError: () => void;
+  clearMutationError: () => void;
   clearSelected: () => void;
 }
 
@@ -170,6 +171,7 @@ export const usePropertiesStore = create<PropertiesStoreState>((set, get) => ({
   },
 
   clearError: () => set({ error: null }),
+  clearMutationError: () => set({ mutationError: null }),
   clearSelected: () => {
     latestDetailRequest += 1;
     set({

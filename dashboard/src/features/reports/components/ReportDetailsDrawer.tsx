@@ -33,6 +33,7 @@ interface ReportDetailsDrawerProps {
   mutationErrorMessage?: string | null;
   mutationInProgress: string | null;
   onClose: () => void;
+  onClearMutationError?: () => void;
   onRetry?: () => void;
   onUpdateStatus: (status: ReportStatus, note?: string) => Promise<boolean>;
 }
@@ -110,6 +111,7 @@ export function ReportDetailsDrawer({
   mutationErrorMessage = null,
   mutationInProgress,
   onClose,
+  onClearMutationError,
   onRetry,
   onUpdateStatus,
 }: ReportDetailsDrawerProps) {
@@ -380,6 +382,7 @@ export function ReportDetailsDrawer({
                     key={action}
                     type="button"
                     onClick={(event) => {
+                      onClearMutationError?.();
                       actionTriggerRef.current = event.currentTarget;
                       setConfirmationAction(action);
                     }}
@@ -443,6 +446,7 @@ export function ReportDetailsDrawer({
             destructive={confirmationAction === 'dismissed'}
             busy={busy}
             onCancel={() => {
+              onClearMutationError?.();
               setConfirmationAction(null);
               setNote('');
               setNoteError('');

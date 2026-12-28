@@ -76,6 +76,7 @@ export function ReportsPage() {
   const fetchReport = useReportsStore((state) => state.fetchReport);
   const fetchOverview = useReportsStore((state) => state.fetchOverview);
   const selectReport = useReportsStore((state) => state.selectReport);
+  const clearMutationError = useReportsStore((state) => state.clearMutationError);
   const clearSelected = useReportsStore((state) => state.clearSelected);
   const updateReportStatus = useReportsStore((state) => state.updateReportStatus);
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -414,6 +415,7 @@ export function ReportsPage() {
           mutationErrorMessage={mutationError?.message ?? null}
           mutationInProgress={mutationInProgress}
           onClose={closeReport}
+          onClearMutationError={clearMutationError}
           onRetry={retrySelectedReport}
           onUpdateStatus={handleStatusUpdate}
         />

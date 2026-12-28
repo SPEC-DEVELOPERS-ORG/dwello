@@ -46,6 +46,7 @@ interface UsersStoreState {
   fetchOwnerProperties: (ownerId: string, refresh?: boolean) => Promise<void>;
   setVerification: (userId: string, isVerified: boolean) => Promise<boolean>;
   removeUser: (userId: string, reason: string) => Promise<boolean>;
+  clearMutationError: () => void;
   clearSelected: () => void;
 }
 
@@ -185,20 +186,20 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
 
   setVerification: async (userId, isVerified) => {
     if (useUsersStore.getState().mutationInProgress) return false;
-    set({ mutationInProgress: userId, selectedError: null });
+    set({ mutationInProgress: userId, mutationError: null });
     try {
       const updated = await usersService.setVerification(userId, isVerified);
       set((state) => ({
         selectedUser: state.selectedUser?.id === userId ? updated : state.selectedUser,
         users: state.users.map((user) => user.id === userId ? updated : user),
         mutationInProgress: null,
-        selectedError: null,
+        mutationError: null,
       }));
       return true;
     } catch (error) {
       set({
         mutationInProgress: null,
-        selectedError: normalizeError(
+        mutationError: normalizeError(
           error,
           'VERIFICATION_FAILED',
           'Unable to update owner verification.',
@@ -253,6 +254,8 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
       return false;
     }
   },
+
+  clearMutationError: () => set({ mutationError: null }),
 
   clearSelected: () => {
     latestDetailRequest += 1;

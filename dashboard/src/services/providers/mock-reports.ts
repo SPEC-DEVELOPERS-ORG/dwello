@@ -150,6 +150,10 @@ function cloneReport(report: AdminReport): AdminReport {
   };
 }
 
+export function getMockReportRecords(): AdminReport[] {
+  return reports.map(cloneReport);
+}
+
 export async function listMockReports(
   params: ReportListParams,
 ): Promise<PaginatedResponse<AdminReport>> {

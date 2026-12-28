@@ -35,6 +35,7 @@ interface ReportsStoreState {
   fetchReport: (reportId: string) => Promise<AdminReport | null>;
   fetchOverview: () => Promise<void>;
   selectReport: (report: AdminReport | null) => void;
+  clearMutationError: () => void;
   clearSelected: () => void;
   updateReportStatus: (reportId: string, status: ReportStatus, note?: string) => Promise<AdminReport | null>;
 }
@@ -171,6 +172,8 @@ export const useReportsStore = create<ReportsStoreState>((set, get) => ({
       mutationError: null,
     });
   },
+
+  clearMutationError: () => set({ mutationError: null }),
 
   clearSelected: () => {
     latestDetailRequest += 1;

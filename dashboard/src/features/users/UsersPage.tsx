@@ -78,6 +78,7 @@ export function UsersPage() {
   const fetchOwnerProperties = useUsersStore((state) => state.fetchOwnerProperties);
   const setVerification = useUsersStore((state) => state.setVerification);
   const removeUser = useUsersStore((state) => state.removeUser);
+  const clearMutationError = useUsersStore((state) => state.clearMutationError);
   const clearSelected = useUsersStore((state) => state.clearSelected);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const ownerProperties = useUsersStore((state) =>
@@ -244,7 +245,8 @@ export function UsersPage() {
       addNotification({
         tone: 'error',
         title: 'Verification update failed',
-        message: 'Unable to update owner verification. Please try again.',
+        message: useUsersStore.getState().mutationError?.message
+          ?? 'Unable to update owner verification. Please try again.',
       });
     }
     return succeeded;
@@ -470,6 +472,7 @@ export function UsersPage() {
           onClose={closeUser}
           onVerify={handleVerification}
           onRemove={handleRemove}
+          onClearMutationError={clearMutationError}
           onRetryUser={() => selectedUserId && void fetchUser(selectedUserId)}
           onRetryProperties={() => selectedUserId && void fetchOwnerProperties(selectedUserId, true)}
           onCopied={(succeeded) => addNotification({

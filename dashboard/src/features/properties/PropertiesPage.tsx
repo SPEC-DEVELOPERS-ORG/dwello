@@ -33,6 +33,8 @@ import { PropertyInspectionDrawer } from './components/PropertyInspectionDrawer.
 import { PropertyTable } from './components/PropertyTable.tsx';
 import { propertySortOptions } from './constants/properties.constants.ts';
 
+const validSortValues = new Set<string>(propertySortOptions.map((option) => option.value));
+
 export function PropertiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const statusParam = searchParams.get('status');
@@ -66,6 +68,7 @@ export function PropertiesPage() {
   const fetchProperty = usePropertiesStore((state) => state.fetchProperty);
   const approveProperty = usePropertiesStore((state) => state.approveProperty);
   const rejectProperty = usePropertiesStore((state) => state.rejectProperty);
+  const clearMutationError = usePropertiesStore((state) => state.clearMutationError);
   const clearSelected = usePropertiesStore((state) => state.clearSelected);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const fetchOverview = useOverviewStore((state) => state.fetchOverview);
@@ -105,7 +108,10 @@ export function PropertiesPage() {
     Number.isSafeInteger(parsedCityParam) && parsedCityParam > 0
       ? parsedCityParam
       : 'all';
-  const [sortField, sortDirection] = (sortParam ?? 'submittedAt:desc').split(':');
+  const resolvedSort = sortParam && validSortValues.has(sortParam)
+    ? sortParam
+    : 'submittedAt:desc';
+  const [sortField, sortDirection] = resolvedSort.split(':');
   const page = validPageParam;
 
   useEffect(() => setSearch(queryParam), [queryParam]);
@@ -178,6 +184,12 @@ export function PropertiesPage() {
       changed = true;
     }
 
+    if (sortParam !== null && !validSortValues.has(sortParam)) {
+      next.delete('sort');
+      next.set('page', '1');
+      changed = true;
+    }
+
     if (
       listStatus === 'loaded' &&
       pagination.totalPages > 0 &&
@@ -199,6 +211,7 @@ export function PropertiesPage() {
     rawPageParam,
     searchParams,
     setSearchParams,
+    sortParam,
   ]);
 
   const openProperty = (id: string) => {
@@ -419,6 +432,7 @@ export function PropertiesPage() {
           onClose={closeProperty}
           onApprove={handleApprove}
           onReject={handleReject}
+          onClearMutationError={clearMutationError}
           onRetry={retrySelected}
         />
       )}

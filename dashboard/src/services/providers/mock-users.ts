@@ -279,6 +279,10 @@ const users: AdministrativeUser[] = [
 
 const cloneUser = (user: AdministrativeUser): AdministrativeUser => ({ ...user });
 
+export function getMockActiveUserCount(): number {
+  return users.filter((user) => user.removedAt === null).length;
+}
+
 export async function listMockUsers(
   params: UserListParams,
 ): Promise<PaginatedResponse<AdministrativeUser>> {

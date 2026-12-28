@@ -42,6 +42,7 @@ interface UserDetailsDrawerProps {
   onClose: () => void;
   onVerify: (isVerified: boolean) => Promise<boolean>;
   onRemove: (reason: string) => Promise<boolean>;
+  onClearMutationError?: () => void;
   onRetryUser: () => void;
   onRetryProperties: () => void;
   onCopied: (succeeded: boolean) => void;
@@ -78,6 +79,7 @@ export function UserDetailsDrawer({
   onClose,
   onVerify,
   onRemove,
+  onClearMutationError,
   onRetryUser,
   onRetryProperties,
   onCopied,
@@ -380,6 +382,7 @@ export function UserDetailsDrawer({
               <button
                 type="button"
                 onClick={() => {
+                  onClearMutationError?.();
                   setRemovalReason('');
                   setRemovalReasonError('');
                   setRemoveOpen(true);
@@ -392,7 +395,10 @@ export function UserDetailsDrawer({
               {user.role === 'owner' && (
                 <button
                   type="button"
-                  onClick={() => setVerificationOpen(true)}
+                  onClick={() => {
+                    onClearMutationError?.();
+                    setVerificationOpen(true);
+                  }}
                   disabled={busy}
                   className={`inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 ${
                     user.isVerified
@@ -416,13 +422,25 @@ export function UserDetailsDrawer({
           <ConfirmationDialog
             open={verificationOpen}
             title={user.isVerified ? 'Revoke owner verification?' : 'Verify this owner?'}
-            description={user.isVerified
-              ? 'This will remove the verified status from this property owner’s account.'
-              : 'Confirm that you want to mark this account as a verified property owner.'}
+            description={
+              <>
+                {user.isVerified
+                  ? 'This will remove the verified status from this property owner’s account.'
+                  : 'Confirm that you want to mark this account as a verified property owner.'}
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
+              </>
+            }
             confirmLabel={user.isVerified ? 'Revoke verification' : 'Verify owner'}
             destructive={user.isVerified}
             busy={busy}
-            onCancel={() => setVerificationOpen(false)}
+            onCancel={() => {
+              onClearMutationError?.();
+              setVerificationOpen(false);
+            }}
             onConfirm={() => void handleVerification()}
           />
           <ConfirmationDialog
@@ -471,6 +489,7 @@ export function UserDetailsDrawer({
             destructive
             busy={busy}
             onCancel={() => {
+              onClearMutationError?.();
               setRemoveOpen(false);
               setRemovalReason('');
               setRemovalReasonError('');

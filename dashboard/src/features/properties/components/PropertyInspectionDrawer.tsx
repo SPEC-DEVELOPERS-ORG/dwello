@@ -35,6 +35,7 @@ interface PropertyInspectionDrawerProps {
   onClose: () => void;
   onApprove: (propertyId: string) => Promise<boolean>;
   onReject: (propertyId: string, reason: string) => Promise<boolean>;
+  onClearMutationError?: () => void;
   onRetry: () => void;
 }
 
@@ -48,6 +49,7 @@ export function PropertyInspectionDrawer({
   onClose,
   onApprove,
   onReject,
+  onClearMutationError,
   onRetry,
 }: PropertyInspectionDrawerProps) {
   const [approveOpen, setApproveOpen] = useState(false);
@@ -80,7 +82,13 @@ export function PropertyInspectionDrawer({
   };
 
   return (
-    <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+    <Sheet
+      open={sheetOpen}
+      onOpenChange={(open) => {
+        if (!open && (busy || approveOpen || rejectOpen)) return;
+        setSheetOpen(open);
+      }}
+    >
       <SheetContent
         onCloseAutoFocus={onClose}
         onEscapeKeyDown={(event) => {
@@ -283,6 +291,7 @@ export function PropertyInspectionDrawer({
                 <button
                   type="button"
                   onClick={() => {
+                    onClearMutationError?.();
                     setReason('');
                     setReasonError('');
                     setRejectOpen(true);
@@ -298,6 +307,7 @@ export function PropertyInspectionDrawer({
                   <button
                     type="button"
                     onClick={() => {
+                      onClearMutationError?.();
                       setReason('');
                       setReasonError('');
                       setRejectOpen(true);
@@ -309,7 +319,10 @@ export function PropertyInspectionDrawer({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setApproveOpen(true)}
+                    onClick={() => {
+                      onClearMutationError?.();
+                      setApproveOpen(true);
+                    }}
                     disabled={busy}
                     className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2F654D] px-4 text-sm font-semibold text-white outline-none hover:bg-[#24533F] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
                   >
@@ -339,7 +352,10 @@ export function PropertyInspectionDrawer({
             }
             confirmLabel="Approve property"
             busy={busy}
-            onCancel={() => setApproveOpen(false)}
+            onCancel={() => {
+              onClearMutationError?.();
+              setApproveOpen(false);
+            }}
             onConfirm={async () => {
               const succeeded = await onApprove(property.id);
               if (succeeded) {
@@ -393,6 +409,7 @@ export function PropertyInspectionDrawer({
             destructive
             busy={busy}
             onCancel={() => {
+              onClearMutationError?.();
               setRejectOpen(false);
               setReason('');
               setReasonError('');
