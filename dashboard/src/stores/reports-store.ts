@@ -27,12 +27,16 @@ interface ReportsStoreState {
   overviewLoading: boolean;
   overviewError: ApiError | null;
   selectedReport: AdminReport | null;
+  selectedLoading: boolean;
+  selectedError: ApiError | null;
   mutationInProgress: string | null;
   mutationError: ApiError | null;
   fetchReports: (params: ReportListParams) => Promise<void>;
+  fetchReport: (reportId: string) => Promise<AdminReport | null>;
   fetchOverview: () => Promise<void>;
   selectReport: (report: AdminReport | null) => void;
-  updateReportStatus: (reportId: string, status: ReportStatus) => Promise<AdminReport | null>;
+  clearSelected: () => void;
+  updateReportStatus: (reportId: string, status: ReportStatus, note?: string) => Promise<AdminReport | null>;
 }
 
 const normalizedError = (
@@ -48,6 +52,8 @@ const normalizedError = (
 
 let latestListRequest = 0;
 let latestOverviewRequest = 0;
+let latestDetailRequest = 0;
+const inFlightReportDetails = new Map<string, Promise<AdminReport>>();
 
 export const useReportsStore = create<ReportsStoreState>((set, get) => ({
   reports: [],
@@ -64,6 +70,8 @@ export const useReportsStore = create<ReportsStoreState>((set, get) => ({
   overviewLoading: false,
   overviewError: null,
   selectedReport: null,
+  selectedLoading: false,
+  selectedError: null,
   mutationInProgress: null,
   mutationError: null,
 
@@ -103,6 +111,41 @@ export const useReportsStore = create<ReportsStoreState>((set, get) => ({
     }
   },
 
+  fetchReport: async (reportId) => {
+    const requestId = ++latestDetailRequest;
+    set({
+      selectedReport: null,
+      selectedLoading: true,
+      selectedError: null,
+      mutationError: null,
+    });
+    let request = inFlightReportDetails.get(reportId);
+    if (!request) {
+      request = reportsService.get(reportId);
+      inFlightReportDetails.set(reportId, request);
+    }
+    try {
+      const report = await request;
+      if (requestId !== latestDetailRequest) return null;
+      set({
+        selectedReport: report,
+        selectedLoading: false,
+        selectedError: null,
+      });
+      return report;
+    } catch (error) {
+      if (requestId !== latestDetailRequest) return null;
+      set({
+        selectedReport: null,
+        selectedLoading: false,
+        selectedError: normalizedError(error, 'REPORT_NOT_FOUND', 'This report could not be found.'),
+      });
+      return null;
+    } finally {
+      if (inFlightReportDetails.get(reportId) === request) inFlightReportDetails.delete(reportId);
+    }
+  },
+
   fetchOverview: async () => {
     const requestId = ++latestOverviewRequest;
     set({ overviewLoading: true, overviewError: null });
@@ -119,16 +162,59 @@ export const useReportsStore = create<ReportsStoreState>((set, get) => ({
     }
   },
 
-  selectReport: (report) => set({
-    selectedReport: report,
-    mutationError: null,
-  }),
+  selectReport: (report) => {
+    latestDetailRequest += 1;
+    set({
+      selectedReport: report,
+      selectedLoading: false,
+      selectedError: null,
+      mutationError: null,
+    });
+  },
 
-  updateReportStatus: async (reportId, status) => {
+  clearSelected: () => {
+    latestDetailRequest += 1;
+    set({
+      selectedReport: null,
+      selectedLoading: false,
+      selectedError: null,
+      mutationError: null,
+    });
+  },
+
+  updateReportStatus: async (reportId, status, note) => {
+    const trimmedNote = note?.trim();
+    const isFinal = status === 'resolved' || status === 'dismissed';
+    if (trimmedNote && !isFinal) {
+      set({
+        mutationError: new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          'A note is only allowed when the report is resolved or dismissed.',
+          'note',
+        ),
+      });
+      return null;
+    }
+    if (trimmedNote && trimmedNote.length > 1000) {
+      set({
+        mutationError: new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          'The note must be 1000 characters or fewer.',
+          'note',
+        ),
+      });
+      return null;
+    }
     if (get().mutationInProgress) return null;
     set({ mutationInProgress: reportId, mutationError: null });
     try {
-      const updated = await reportsService.updateStatus(reportId, status);
+      const updated = await reportsService.updateStatus(
+        reportId,
+        status,
+        isFinal && trimmedNote ? trimmedNote : undefined,
+      );
       latestListRequest += 1;
       set((state) => ({
         reports: state.reports.map((report) => report.id === reportId ? updated : report),
@@ -156,5 +242,7 @@ export const selectReportsOverview = (state: ReportsStoreState) => state.overvie
 export const selectReportsOverviewLoading = (state: ReportsStoreState) => state.overviewLoading;
 export const selectReportsOverviewError = (state: ReportsStoreState) => state.overviewError;
 export const selectSelectedReport = (state: ReportsStoreState) => state.selectedReport;
+export const selectSelectedReportLoading = (state: ReportsStoreState) => state.selectedLoading;
+export const selectSelectedReportError = (state: ReportsStoreState) => state.selectedError;
 export const selectReportMutationInProgress = (state: ReportsStoreState) => state.mutationInProgress;
 export const selectReportMutationError = (state: ReportsStoreState) => state.mutationError;

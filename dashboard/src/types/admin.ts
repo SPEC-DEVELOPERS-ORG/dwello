@@ -219,6 +219,7 @@ export interface StandardApiError {
 export interface UserListParams {
   search?: string;
   role?: UserRole;
+  verification?: 'verified' | 'unverified';
   account?: 'active' | 'removed' | 'all';
   page?: number;
   pageSize?: number;

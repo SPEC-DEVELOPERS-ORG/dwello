@@ -251,13 +251,18 @@ export function PropertiesPage() {
   };
 
   const handleReject = async (id: string, reason: string) => {
+    const target = selectedProperty?.id === id
+      ? selectedProperty
+      : properties.find((item) => item.id === id);
+    const wasActive = target?.status === 'active';
     const succeeded = await rejectProperty(id, reason);
     if (!succeeded) return false;
-    const property = properties.find((item) => item.id === id);
     addNotification({
       tone: 'success',
-      title: 'Property rejected',
-      message: `“${property?.title ?? 'The property'}” was rejected with a saved reason.`,
+      title: wasActive ? 'Listing taken down' : 'Property rejected',
+      message: wasActive
+        ? `“${target?.title ?? 'The listing'}” was removed from active listings and marked rejected.`
+        : `“${target?.title ?? 'The property'}” was rejected with a saved reason.`,
     });
     refreshList();
     void fetchOverview();

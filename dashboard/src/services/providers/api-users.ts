@@ -34,3 +34,15 @@ export async function setApiUserVerification(
   );
   return response.data.data;
 }
+
+export async function removeApiUser(
+  userId: string,
+  reason: string,
+): Promise<AdministrativeUser> {
+  const response = await apiClient.post<{ data: AdministrativeUser }>(
+    `/admin/users/${encodeURIComponent(userId)}/remove`,
+    { reason },
+    { authRequired: true },
+  );
+  return response.data.data;
+}

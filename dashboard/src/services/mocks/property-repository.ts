@@ -173,19 +173,48 @@ export function approveMockProperty(propertyId: string): AdministrativePropertyD
 
 export function rejectMockProperty(propertyId: string, reason: string): AdministrativePropertyDetail {
   const trimmed = reason.trim();
-  if (!trimmed) throw new Error('A rejection reason is required');
+  if (trimmed.length < 3 || trimmed.length > 1000) {
+    throw new Error('The rejection reason must be between 3 and 1000 characters.');
+  }
   const record = records.find((item) => item.id === propertyId);
   if (!record) throw new Error('Property not found');
-  if (record.status !== 'pending_review') throw new Error('Only pending-review properties can be rejected');
+  if (record.status !== 'pending_review' && record.status !== 'active') {
+    throw new Error('Only pending-review or active properties can be rejected');
+  }
   const now = new Date().toISOString();
   const updated = {
     ...record,
     status: 'rejected' as const,
     rejectionReason: trimmed,
+    reviewedBy: { id: 'usr-admin', fullName: 'Meron Admin' },
+    reviewedAt: now,
     updatedAt: now,
   };
   records = records.map((item) => item.id === propertyId ? updated : item);
   return { ...updated, amenities: [...updated.amenities], images: [...updated.images], owner: { ...updated.owner } };
+}
+
+const ARCHIVABLE_ON_OWNER_REMOVAL = new Set<PropertyStatus>([
+  'draft',
+  'pending_review',
+  'active',
+]);
+
+export function archiveMockPropertiesByOwnerName(ownerName: string): number {
+  const now = new Date().toISOString();
+  let archivedCount = 0;
+  records = records.map((record) => {
+    if (record.owner.fullName !== ownerName || !ARCHIVABLE_ON_OWNER_REMOVAL.has(record.status)) {
+      return record;
+    }
+    archivedCount += 1;
+    return {
+      ...record,
+      status: 'archived',
+      updatedAt: now,
+    };
+  });
+  return archivedCount;
 }
 
 export function findMockProperty(propertyId: string): AdministrativePropertyDetail | null {

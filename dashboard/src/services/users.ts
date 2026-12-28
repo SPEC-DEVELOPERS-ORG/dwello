@@ -3,9 +3,9 @@ import {
   type AdminDataProviderMode,
 } from './admin-data-provider-selection.ts';
 import { ApiError } from '../lib/api/api-errors.ts';
-import { getApiUser, listApiUsers, setApiUserVerification } from './providers/api-users.ts';
+import { getApiUser, listApiUsers, removeApiUser, setApiUserVerification } from './providers/api-users.ts';
 import { getMockUserStatistics } from './providers/mock-user-statistics.ts';
-import { getMockUser, listMockOwnerProperties, listMockUsers, setMockUserVerification } from './providers/mock-users.ts';
+import { getMockUser, listMockOwnerProperties, listMockUsers, removeMockUser, setMockUserVerification } from './providers/mock-users.ts';
 import type { PaginatedResponse, UserListParams, UserStatistics, AdministrativeUser, OwnerPropertyListing } from '../types/admin.ts';
 import { apiClient } from '../lib/api/index.ts';
 
@@ -32,6 +32,11 @@ export const usersService = {
     return adminDataProviderMode === 'mock'
       ? setMockUserVerification(userId, isVerified)
       : setApiUserVerification(userId, isVerified);
+  },
+  remove(userId: string, reason: string): Promise<AdministrativeUser> {
+    return adminDataProviderMode === 'mock'
+      ? removeMockUser(userId, reason)
+      : removeApiUser(userId, reason);
   },
   listOwnerProperties(ownerId: string): Promise<PaginatedResponse<OwnerPropertyListing>> {
     if (adminDataProviderMode === 'mock') return listMockOwnerProperties(ownerId);

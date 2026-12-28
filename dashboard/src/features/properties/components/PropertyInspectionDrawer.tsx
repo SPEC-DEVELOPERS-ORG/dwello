@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Ban,
   BedDouble,
   Bath,
   Check,
@@ -61,6 +62,8 @@ export function PropertyInspectionDrawer({
   }, [property?.id]);
 
   const busy = Boolean(property && mutationInProgress === property.id);
+  const isActiveListing = property?.status === 'active';
+  const canModerate = property?.status === 'pending_review' || isActiveListing;
 
   const handleReject = async () => {
     if (!property) return;
@@ -274,25 +277,47 @@ export function PropertyInspectionDrawer({
             )}
           </div>
 
-          {property && property.status === 'pending_review' && (
+          {property && canModerate && (
             <footer className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-[#DDE3DD] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
-              <button
-                type="button"
-                onClick={() => setRejectOpen(true)}
-                disabled={busy}
-                className="h-10 rounded-md border border-red-200 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
-              >
-                Reject
-              </button>
-              <button
-                type="button"
-                onClick={() => setApproveOpen(true)}
-                disabled={busy}
-                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2F654D] px-4 text-sm font-semibold text-white outline-none hover:bg-[#24533F] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
-              >
-                <Check size={16} aria-hidden="true" />
-                Approve
-              </button>
+              {isActiveListing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReason('');
+                    setReasonError('');
+                    setRejectOpen(true);
+                  }}
+                  disabled={busy}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
+                >
+                  <Ban size={15} aria-hidden="true" />
+                  Take down listing
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReason('');
+                      setReasonError('');
+                      setRejectOpen(true);
+                    }}
+                    disabled={busy}
+                    className="h-10 rounded-md border border-red-200 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApproveOpen(true)}
+                    disabled={busy}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2F654D] px-4 text-sm font-semibold text-white outline-none hover:bg-[#24533F] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
+                  >
+                    <Check size={16} aria-hidden="true" />
+                    Approve
+                  </button>
+                </>
+              )}
             </footer>
           )}
         </SheetPanel>
@@ -325,23 +350,38 @@ export function PropertyInspectionDrawer({
           />
           <ConfirmationDialog
             open={rejectOpen}
-            title="Reject property?"
+            title={isActiveListing ? 'Take down active listing?' : 'Reject property?'}
             description={
               <div>
-                <p>Reject “{property.title}” and save the reason below.</p>
+                <p>
+                  {isActiveListing
+                    ? `Taking down “${property.title}” removes it from public active listings and sets its status to rejected with the saved reason below.`
+                    : `Reject “${property.title}” and save the reason below.`}
+                </p>
                 <label htmlFor="rejection-reason" className="mt-3 block text-xs font-semibold text-[#17211D]">
-                  Rejection reason
+                  {isActiveListing ? 'Takedown reason' : 'Rejection reason'}{' '}
+                  <span className="font-normal text-[#68736D]">(required)</span>
                 </label>
                 <textarea
                   id="rejection-reason"
                   value={reason}
-                  onChange={(event) => setReason(event.target.value)}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    if (reasonError) setReasonError('');
+                  }}
                   maxLength={1000}
                   rows={4}
-                  className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15"
-                  placeholder="Explain what needs to change"
+                  disabled={busy}
+                  className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15 disabled:bg-[#F7F8F5]"
+                  placeholder={isActiveListing
+                    ? 'Explain why this active listing is being taken down'
+                    : 'Explain what needs to change'}
                 />
-                {reasonError && <p className="mt-1.5 text-xs font-medium text-red-700">{reasonError}</p>}
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#68736D]">
+                  <span>3–1000 characters</span>
+                  <span className="tabular-nums">{reason.length}/1000</span>
+                </div>
+                {reasonError && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{reasonError}</p>}
                 {mutationErrorMessage && (
                   <p role="alert" className="mt-2 text-xs font-medium text-red-700">
                     {mutationErrorMessage}
@@ -349,10 +389,14 @@ export function PropertyInspectionDrawer({
                 )}
               </div>
             }
-            confirmLabel="Reject property"
+            confirmLabel={isActiveListing ? 'Take down listing' : 'Reject property'}
             destructive
             busy={busy}
-            onCancel={() => setRejectOpen(false)}
+            onCancel={() => {
+              setRejectOpen(false);
+              setReason('');
+              setReasonError('');
+            }}
             onConfirm={() => void handleReject()}
           />
         </>

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/DataStates.tsx';
 import { useNotificationStore } from '../../stores/notification-store.ts';
 import {
+  selectReportMutationError,
   selectReportMutationInProgress,
   selectReports,
   selectReportsError,
@@ -14,6 +15,8 @@ import {
   selectReportsSource,
   selectReportsStatus,
   selectSelectedReport,
+  selectSelectedReportError,
+  selectSelectedReportLoading,
   useReportsStore,
 } from '../../stores/reports-store.ts';
 import type { AdminReport, ReportReason, ReportStatus } from '../../types/admin.ts';
@@ -40,6 +43,7 @@ export function ReportsPage() {
   const statusParam = searchParams.get('status');
   const rawPage = searchParams.get('page');
   const rawPageSize = searchParams.get('pageSize');
+  const reportIdParam = searchParams.get('report')?.trim() || null;
 
   const parsedPage = rawPage === null ? 1 : Number(rawPage);
   const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -64,10 +68,15 @@ export function ReportsPage() {
   const overviewLoading = useReportsStore(selectReportsOverviewLoading);
   const overviewError = useReportsStore(selectReportsOverviewError);
   const selectedReport = useReportsStore(selectSelectedReport);
+  const selectedLoading = useReportsStore(selectSelectedReportLoading);
+  const selectedError = useReportsStore(selectSelectedReportError);
+  const mutationError = useReportsStore(selectReportMutationError);
   const mutationInProgress = useReportsStore(selectReportMutationInProgress);
   const fetchReports = useReportsStore((state) => state.fetchReports);
+  const fetchReport = useReportsStore((state) => state.fetchReport);
   const fetchOverview = useReportsStore((state) => state.fetchOverview);
   const selectReport = useReportsStore((state) => state.selectReport);
+  const clearSelected = useReportsStore((state) => state.clearSelected);
   const updateReportStatus = useReportsStore((state) => state.updateReportStatus);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const directoryRef = useRef<HTMLElement | null>(null);
@@ -138,6 +147,15 @@ export function ReportsPage() {
   }, [fetchOverview]);
 
   useEffect(() => {
+    if (!reportIdParam) {
+      clearSelected();
+      return;
+    }
+    if (useReportsStore.getState().selectedReport?.id === reportIdParam) return;
+    void fetchReport(reportIdParam);
+  }, [clearSelected, fetchReport, reportIdParam]);
+
+  useEffect(() => {
     if (listStatus !== 'loaded' || page <= Math.max(1, pagination.totalPages)) return;
     const next = new URLSearchParams(searchParams);
     next.set('page', String(Math.max(1, pagination.totalPages)));
@@ -180,20 +198,30 @@ export function ReportsPage() {
   const openReport = (report: AdminReport, opener: HTMLElement) => {
     openerRef.current = opener;
     selectReport(report);
+    const next = new URLSearchParams(searchParams);
+    next.set('report', report.id);
+    setSearchParams(next);
   };
 
   const closeReport = () => {
-    selectReport(null);
+    clearSelected();
+    const next = new URLSearchParams(searchParams);
+    next.delete('report');
+    setSearchParams(next, { replace: true });
     globalThis.requestAnimationFrame(() => {
       if (openerRef.current?.isConnected) openerRef.current.focus();
       else directoryRef.current?.focus();
     });
   };
 
-  const handleStatusUpdate = async (status: ReportStatus): Promise<boolean> => {
+  const retrySelectedReport = () => {
+    if (reportIdParam) void fetchReport(reportIdParam);
+  };
+
+  const handleStatusUpdate = async (status: ReportStatus, note?: string): Promise<boolean> => {
     if (!selectedReport) return false;
 
-    const updated = await updateReportStatus(selectedReport.id, status);
+    const updated = await updateReportStatus(selectedReport.id, status, note);
     if (!updated) {
       addNotification({
         tone: 'error',
@@ -378,11 +406,15 @@ export function ReportsPage() {
           </div>
         )}
       </section>
-      {selectedReport && (
+      {reportIdParam && (
         <ReportDetailsDrawer
           report={selectedReport}
+          loading={selectedLoading}
+          errorMessage={selectedError?.message ?? null}
+          mutationErrorMessage={mutationError?.message ?? null}
           mutationInProgress={mutationInProgress}
           onClose={closeReport}
+          onRetry={retrySelectedReport}
           onUpdateStatus={handleStatusUpdate}
         />
       )}

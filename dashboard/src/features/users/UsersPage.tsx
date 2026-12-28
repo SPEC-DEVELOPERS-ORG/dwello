@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/DataStates.tsx';
@@ -8,6 +8,7 @@ import {
   selectSelectedUser,
   selectSelectedUserError,
   selectSelectedUserLoading,
+  selectUserMutationError,
   selectUserMutationInProgress,
   selectUserStatistics,
   selectUserStatisticsError,
@@ -26,12 +27,14 @@ import { UserTable } from './components/UserTable.tsx';
 import { UserDetailsDrawer } from './components/UserDetailsDrawer.tsx';
 
 const validRoles: UserRole[] = ['renter', 'owner', 'admin'];
+const validVerifications = ['verified', 'unverified'] as const;
 const validAccounts = ['active', 'removed', 'all'] as const;
 const allowedPageSizes = [10, 20, 50] as const;
 
 export function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const roleParam = searchParams.get('role');
+  const verificationParam = searchParams.get('verification');
   const accountParam = searchParams.get('account');
   const rawPage = searchParams.get('page');
   const rawPageSize = searchParams.get('pageSize');
@@ -41,6 +44,11 @@ export function UsersPage() {
   const role: UserRole | 'all' = validRoles.includes(roleParam as UserRole)
     ? roleParam as UserRole
     : 'all';
+  const rawVerification: 'verified' | 'unverified' | 'all' = validVerifications.includes(
+    verificationParam as (typeof validVerifications)[number],
+  ) ? verificationParam as (typeof validVerifications)[number] : 'all';
+  const verification: 'verified' | 'unverified' | 'all' =
+    role === 'renter' || role === 'admin' ? 'all' : rawVerification;
   const account: 'active' | 'removed' | 'all' = validAccounts.includes(
     accountParam as (typeof validAccounts)[number],
   ) ? accountParam as (typeof validAccounts)[number] : 'active';
@@ -63,11 +71,13 @@ export function UsersPage() {
   const selectedLoading = useUsersStore(selectSelectedUserLoading);
   const selectedError = useUsersStore(selectSelectedUserError);
   const mutationInProgress = useUsersStore(selectUserMutationInProgress);
+  const mutationError = useUsersStore(selectUserMutationError);
   const fetchUsers = useUsersStore((state) => state.fetchUsers);
   const fetchStatistics = useUsersStore((state) => state.fetchStatistics);
   const fetchUser = useUsersStore((state) => state.fetchUser);
   const fetchOwnerProperties = useUsersStore((state) => state.fetchOwnerProperties);
   const setVerification = useUsersStore((state) => state.setVerification);
+  const removeUser = useUsersStore((state) => state.removeUser);
   const clearSelected = useUsersStore((state) => state.clearSelected);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const ownerProperties = useUsersStore((state) =>
@@ -104,6 +114,10 @@ export function UsersPage() {
       next.delete('role');
       changed = true;
     }
+    if (verificationParam !== null && verification === 'all') {
+      next.delete('verification');
+      changed = true;
+    }
     if (accountParam !== null && !validAccounts.includes(accountParam as (typeof validAccounts)[number])) {
       next.delete('account');
       changed = true;
@@ -128,21 +142,24 @@ export function UsersPage() {
     roleParam,
     searchParams,
     setSearchParams,
+    verification,
+    verificationParam,
   ]);
 
   useEffect(() => {
     void fetchUsers({
       search: debouncedSearch || undefined,
       role: role === 'all' ? undefined : role,
+      verification: verification === 'all' ? undefined : verification,
       account,
       page,
       pageSize,
     });
-  }, [account, debouncedSearch, fetchUsers, page, pageSize, role]);
+  }, [account, debouncedSearch, fetchUsers, page, pageSize, role, verification]);
 
   useEffect(() => {
-    void fetchStatistics();
-  }, [fetchStatistics]);
+    if (source === 'mock') void fetchStatistics();
+  }, [fetchStatistics, source]);
 
   useEffect(() => {
     if (selectedUserId) void fetchUser(selectedUserId);
@@ -166,6 +183,9 @@ export function UsersPage() {
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
+    if (key === 'role' && (value === 'renter' || value === 'admin')) {
+      next.delete('verification');
+    }
     if (key !== 'page') next.set('page', '1');
     setSearchParams(next, { replace: !push });
   };
@@ -173,6 +193,7 @@ export function UsersPage() {
   const clearFilters = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('role');
+    next.delete('verification');
     next.delete('account');
     next.delete('page');
     setSearchParams(next, { replace: true });
@@ -183,12 +204,14 @@ export function UsersPage() {
   const activeFilterCount =
     (search.trim() ? 1 : 0) +
     (role !== 'all' ? 1 : 0) +
+    (verification !== 'all' ? 1 : 0) +
     (account !== 'active' ? 1 : 0);
 
   const retryList = () => {
     void fetchUsers({
       search: debouncedSearch || undefined,
       role: role === 'all' ? undefined : role,
+      verification: verification === 'all' ? undefined : verification,
       account,
       page,
       pageSize,
@@ -227,6 +250,31 @@ export function UsersPage() {
     return succeeded;
   };
 
+  const handleRemove = async (reason: string) => {
+    if (!selectedUser) return false;
+    const removedId = selectedUser.id;
+    const removedName = selectedUser.fullName;
+    const removedRole = selectedUser.role;
+    const succeeded = await removeUser(removedId, reason);
+    if (succeeded) {
+      addNotification({
+        tone: 'success',
+        title: 'Account removed',
+        message: `${removedName} has been permanently removed.`,
+      });
+      retryList();
+      if (removedRole === 'owner') void fetchOwnerProperties(removedId, true);
+    } else {
+      addNotification({
+        tone: 'error',
+        title: 'Account removal failed',
+        message: useUsersStore.getState().mutationError?.message
+          ?? 'Unable to remove this user account. Please try again.',
+      });
+    }
+    return succeeded;
+  };
+
   return (
     <section className="space-y-5 pb-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -254,13 +302,37 @@ export function UsersPage() {
         )}
       </div>
 
-      {statisticsLoading ? (
+      {source === 'api' ? (
+        <section
+          aria-labelledby="user-statistics-unavailable-heading"
+          className="rounded-lg border border-[#DDE3DD] bg-white px-5 py-4"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[#F4F1E8] text-[#68736D]">
+                <BarChart3 size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="user-statistics-unavailable-heading" className="text-sm font-semibold text-[#17211D]">
+                  Detailed user statistics unavailable
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-[#68736D]">
+                  Role and account-status breakdowns are not provided by the current API. Use the filters below to inspect users by role, verification, or account status.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex min-h-7 shrink-0 items-center self-start rounded-md border border-[#DDE3DD] bg-[#F7F8F5] px-2.5 text-[11px] font-medium text-[#68736D] sm:self-center">
+              Not available in API mode
+            </span>
+          </div>
+        </section>
+      ) : statisticsLoading ? (
         <LoadingState label="Loading user statistics" />
       ) : statisticsError ? (
         <ErrorState
-          title={source === 'api' ? 'User statistics unavailable' : 'Unable to load user statistics'}
+          title="Unable to load user statistics"
           message={statisticsError.message}
-          onRetry={source === 'mock' ? () => void fetchStatistics() : undefined}
+          onRetry={() => void fetchStatistics()}
         />
       ) : statistics ? (
         <UserStatistics statistics={statistics} />
@@ -298,9 +370,11 @@ export function UsersPage() {
         <UserFilters
           search={search}
           role={role}
+          verification={verification}
           account={account}
           onSearchChange={setSearch}
           onRoleChange={(value) => updateParam('role', value === 'all' ? null : value)}
+          onVerificationChange={(value) => updateParam('verification', value === 'all' ? null : value)}
           onAccountChange={(value) => updateParam('account', value)}
         />
 
@@ -390,10 +464,12 @@ export function UsersPage() {
           user={selectedUser}
           loading={selectedLoading}
           errorMessage={selectedError?.message ?? null}
+          mutationErrorMessage={mutationError?.message ?? null}
           ownerProperties={ownerProperties}
           mutationInProgress={mutationInProgress}
           onClose={closeUser}
           onVerify={handleVerification}
+          onRemove={handleRemove}
           onRetryUser={() => selectedUserId && void fetchUser(selectedUserId)}
           onRetryProperties={() => selectedUserId && void fetchOwnerProperties(selectedUserId, true)}
           onCopied={(succeeded) => addNotification({

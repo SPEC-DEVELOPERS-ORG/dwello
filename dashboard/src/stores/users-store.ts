@@ -24,6 +24,7 @@ interface UsersStoreState {
   pagination: PaginationMeta;
   search: string;
   role: UserRole | 'all';
+  verification: NonNullable<UserListParams['verification']> | 'all';
   account: NonNullable<UserListParams['account']>;
   page: number;
   pageSize: number;
@@ -36,6 +37,7 @@ interface UsersStoreState {
   selectedUser: AdministrativeUser | null;
   selectedLoading: boolean;
   selectedError: ApiError | null;
+  mutationError: ApiError | null;
   ownerProperties: Record<string, OwnerPropertiesState>;
   mutationInProgress: string | null;
   fetchUsers: (params: UserListParams) => Promise<void>;
@@ -43,6 +45,7 @@ interface UsersStoreState {
   fetchUser: (userId: string) => Promise<AdministrativeUser | null>;
   fetchOwnerProperties: (ownerId: string, refresh?: boolean) => Promise<void>;
   setVerification: (userId: string, isVerified: boolean) => Promise<boolean>;
+  removeUser: (userId: string, reason: string) => Promise<boolean>;
   clearSelected: () => void;
 }
 
@@ -61,6 +64,7 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
   pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
   search: '',
   role: 'all',
+  verification: 'all',
   account: 'active',
   page: 1,
   pageSize: 20,
@@ -73,6 +77,7 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
   selectedUser: null,
   selectedLoading: false,
   selectedError: null,
+  mutationError: null,
   ownerProperties: {},
   mutationInProgress: null,
 
@@ -81,6 +86,7 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
     set({
       search: params.search ?? '',
       role: params.role ?? 'all',
+      verification: params.verification ?? 'all',
       account: params.account ?? 'active',
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 20,
@@ -127,7 +133,7 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
 
   fetchUser: async (userId) => {
     const requestId = ++latestDetailRequest;
-    set({ selectedUser: null, selectedLoading: true, selectedError: null });
+    set({ selectedUser: null, selectedLoading: true, selectedError: null, mutationError: null });
     try {
       const user = await usersService.get(userId);
       if (requestId !== latestDetailRequest) return null;
@@ -202,11 +208,61 @@ export const useUsersStore = create<UsersStoreState>((set) => ({
     }
   },
 
-  clearSelected: () => set({
-    selectedUser: null,
-    selectedLoading: false,
-    selectedError: null,
-  }),
+  removeUser: async (userId, reason) => {
+    const trimmed = reason.trim();
+    if (trimmed.length < 3 || trimmed.length > 1000) {
+      set({
+        mutationError: new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          'The removal reason must be between 3 and 1000 characters.',
+          'reason',
+        ),
+      });
+      return false;
+    }
+    if (useUsersStore.getState().mutationInProgress) return false;
+    set({ mutationInProgress: userId, mutationError: null });
+    try {
+      const updated = await usersService.remove(userId, trimmed);
+      set((state) => {
+        const shouldHideFromActive = state.account === 'active';
+        const existedInList = state.users.some((user) => user.id === userId);
+        return {
+          selectedUser: state.selectedUser?.id === userId ? updated : state.selectedUser,
+          users: shouldHideFromActive
+            ? state.users.filter((user) => user.id !== userId)
+            : state.users.map((user) => user.id === userId ? updated : user),
+          pagination: shouldHideFromActive && existedInList
+            ? { ...state.pagination, total: Math.max(0, state.pagination.total - 1) }
+            : state.pagination,
+          mutationInProgress: null,
+          mutationError: null,
+        };
+      });
+      return true;
+    } catch (error) {
+      set({
+        mutationInProgress: null,
+        mutationError: normalizeError(
+          error,
+          'USER_REMOVAL_FAILED',
+          'Unable to remove this user account.',
+        ),
+      });
+      return false;
+    }
+  },
+
+  clearSelected: () => {
+    latestDetailRequest += 1;
+    set({
+      selectedUser: null,
+      selectedLoading: false,
+      selectedError: null,
+      mutationError: null,
+    });
+  },
 }));
 
 export const selectUsers = (state: UsersStoreState) => state.users;
@@ -223,3 +279,4 @@ export const selectSelectedUserError = (state: UsersStoreState) => state.selecte
 export const selectOwnerProperties = (state: UsersStoreState, ownerId: string) =>
   state.ownerProperties[ownerId];
 export const selectUserMutationInProgress = (state: UsersStoreState) => state.mutationInProgress;
+export const selectUserMutationError = (state: UsersStoreState) => state.mutationError;

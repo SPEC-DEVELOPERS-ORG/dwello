@@ -7,6 +7,7 @@ import {
   Phone,
   RotateCcw,
   ShieldCheck,
+  Trash2,
   UserRound,
   X,
 } from 'lucide-react';
@@ -35,10 +36,12 @@ interface UserDetailsDrawerProps {
   user: AdministrativeUser | null;
   loading: boolean;
   errorMessage: string | null;
+  mutationErrorMessage: string | null;
   ownerProperties: OwnerPropertiesState | null;
   mutationInProgress: string | null;
   onClose: () => void;
   onVerify: (isVerified: boolean) => Promise<boolean>;
+  onRemove: (reason: string) => Promise<boolean>;
   onRetryUser: () => void;
   onRetryProperties: () => void;
   onCopied: (succeeded: boolean) => void;
@@ -69,19 +72,30 @@ export function UserDetailsDrawer({
   user,
   loading,
   errorMessage,
+  mutationErrorMessage,
   ownerProperties,
   mutationInProgress,
   onClose,
   onVerify,
+  onRemove,
   onRetryUser,
   onRetryProperties,
   onCopied,
 }: UserDetailsDrawerProps) {
   const [verificationOpen, setVerificationOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removalReason, setRemovalReason] = useState('');
+  const [removalReasonError, setRemovalReasonError] = useState('');
   const [sheetOpen, setSheetOpen] = useState(true);
   const busy = Boolean(user && mutationInProgress === user.id);
+  const dialogOpen = verificationOpen || removeOpen;
 
-  useEffect(() => setVerificationOpen(false), [user?.id]);
+  useEffect(() => {
+    setVerificationOpen(false);
+    setRemoveOpen(false);
+    setRemovalReason('');
+    setRemovalReasonError('');
+  }, [user?.id]);
 
   const copyUserId = async () => {
     if (!user) return;
@@ -99,21 +113,36 @@ export function UserDetailsDrawer({
     if (succeeded) setVerificationOpen(false);
   };
 
+  const handleRemove = async () => {
+    if (!user || busy) return;
+    const trimmed = removalReason.trim();
+    if (trimmed.length < 3 || trimmed.length > 1000) {
+      setRemovalReasonError('Enter a removal reason between 3 and 1000 characters.');
+      return;
+    }
+    setRemovalReasonError('');
+    const succeeded = await onRemove(trimmed);
+    if (succeeded) {
+      setRemoveOpen(false);
+      setRemovalReason('');
+    }
+  };
+
   return (
     <Sheet
       open={sheetOpen}
       onOpenChange={(open) => {
-        if (!open && (busy || verificationOpen)) return;
+        if (!open && (busy || dialogOpen)) return;
         setSheetOpen(open);
       }}
     >
       <SheetContent
         onCloseAutoFocus={onClose}
         onEscapeKeyDown={(event) => {
-          if (verificationOpen) event.preventDefault();
+          if (dialogOpen) event.preventDefault();
         }}
         onPointerDownOutside={(event) => {
-          if (verificationOpen || busy) event.preventDefault();
+          if (dialogOpen || busy) event.preventDefault();
         }}
       >
         <SheetPanel className="sm:max-w-[620px]">
@@ -346,41 +375,109 @@ export function UserDetailsDrawer({
             )}
           </div>
 
-          {user && user.role === 'owner' && !user.removedAt && (
-            <footer className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-[#DDE3DD] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+          {user && !user.removedAt && user.role !== 'admin' && (
+            <footer className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-[#DDE3DD] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
               <button
                 type="button"
-                onClick={() => setVerificationOpen(true)}
+                onClick={() => {
+                  setRemovalReason('');
+                  setRemovalReasonError('');
+                  setRemoveOpen(true);
+                }}
                 disabled={busy}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 ${
-                  user.isVerified
-                    ? 'border border-[#DDE3DD] text-[#68736D] hover:bg-[#F7F8F5] focus-visible:ring-[#68736D]'
-                    : 'bg-[#2F654D] text-white hover:bg-[#24533F] focus-visible:ring-[#2F654D]'
-                }`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-md border border-red-200 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
               >
-                {user.isVerified ? (
-                  <><ShieldCheck size={16} aria-hidden="true" /> Revoke verification</>
-                ) : (
-                  <><BadgeCheck size={16} aria-hidden="true" /> Verify owner</>
-                )}
+                <Trash2 size={15} aria-hidden="true" /> Remove account
               </button>
+              {user.role === 'owner' && (
+                <button
+                  type="button"
+                  onClick={() => setVerificationOpen(true)}
+                  disabled={busy}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 ${
+                    user.isVerified
+                      ? 'border border-[#DDE3DD] text-[#68736D] hover:bg-[#F7F8F5] focus-visible:ring-[#68736D]'
+                      : 'bg-[#2F654D] text-white hover:bg-[#24533F] focus-visible:ring-[#2F654D]'
+                  }`}
+                >
+                  {user.isVerified ? (
+                    <><ShieldCheck size={16} aria-hidden="true" /> Revoke verification</>
+                  ) : (
+                    <><BadgeCheck size={16} aria-hidden="true" /> Verify owner</>
+                  )}
+                </button>
+              )}
             </footer>
           )}
         </SheetPanel>
 
       {user && (
-        <ConfirmationDialog
-          open={verificationOpen}
-          title={user.isVerified ? 'Revoke owner verification?' : 'Verify this owner?'}
-          description={user.isVerified
-            ? 'This will remove the verified status from this property owner’s account.'
-            : 'Confirm that you want to mark this account as a verified property owner.'}
-          confirmLabel={user.isVerified ? 'Revoke verification' : 'Verify owner'}
-          destructive={user.isVerified}
-          busy={busy}
-          onCancel={() => setVerificationOpen(false)}
-          onConfirm={() => void handleVerification()}
-        />
+        <>
+          <ConfirmationDialog
+            open={verificationOpen}
+            title={user.isVerified ? 'Revoke owner verification?' : 'Verify this owner?'}
+            description={user.isVerified
+              ? 'This will remove the verified status from this property owner’s account.'
+              : 'Confirm that you want to mark this account as a verified property owner.'}
+            confirmLabel={user.isVerified ? 'Revoke verification' : 'Verify owner'}
+            destructive={user.isVerified}
+            busy={busy}
+            onCancel={() => setVerificationOpen(false)}
+            onConfirm={() => void handleVerification()}
+          />
+          <ConfirmationDialog
+            open={removeOpen}
+            title="Remove user account?"
+            description={
+              <div>
+                <p>
+                  Permanently remove <span className="font-semibold text-[#17211D]">{user.fullName}</span>.
+                  This action cannot be undone, blocks sign-in for this account
+                  {user.role === 'owner' ? ', and archives their property listings.' : '.'}
+                </p>
+                <label htmlFor="user-removal-reason" className="mt-3 block text-xs font-semibold text-[#17211D]">
+                  Removal reason <span className="font-normal text-[#68736D]">(required)</span>
+                </label>
+                <textarea
+                  id="user-removal-reason"
+                  value={removalReason}
+                  onChange={(event) => {
+                    setRemovalReason(event.target.value);
+                    if (removalReasonError) setRemovalReasonError('');
+                  }}
+                  maxLength={1000}
+                  rows={4}
+                  disabled={busy}
+                  className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15 disabled:bg-[#F7F8F5]"
+                  placeholder="Explain why this account is being removed"
+                />
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#68736D]">
+                  <span>3–1000 characters</span>
+                  <span className="tabular-nums">{removalReason.length}/1000</span>
+                </div>
+                {removalReasonError && (
+                  <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">
+                    {removalReasonError}
+                  </p>
+                )}
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
+              </div>
+            }
+            confirmLabel="Remove account"
+            destructive
+            busy={busy}
+            onCancel={() => {
+              setRemoveOpen(false);
+              setRemovalReason('');
+              setRemovalReasonError('');
+            }}
+            onConfirm={() => void handleRemove()}
+          />
+        </>
       )}
       </SheetContent>
     </Sheet>
