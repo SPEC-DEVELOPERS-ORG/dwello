@@ -30,6 +30,7 @@ interface PropertyInspectionDrawerProps {
   errorMessage: string | null;
   mutationErrorMessage: string | null;
   mutationInProgress: string | null;
+  isMock?: boolean;
   onClose: () => void;
   onApprove: (propertyId: string) => Promise<boolean>;
   onReject: (propertyId: string, reason: string) => Promise<boolean>;
@@ -42,6 +43,7 @@ export function PropertyInspectionDrawer({
   errorMessage,
   mutationErrorMessage,
   mutationInProgress,
+  isMock = false,
   onClose,
   onApprove,
   onReject,
@@ -85,12 +87,12 @@ export function PropertyInspectionDrawer({
           if (approveOpen || rejectOpen) event.preventDefault();
         }}
       >
-        <SheetPanel className="sm:max-w-[680px]">
+        <SheetPanel className="sm:max-w-170">
           <SheetDescription className="sr-only">Property listing details and moderation status.</SheetDescription>
-          <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#DDE3DD] bg-white px-4 sm:px-6">
+          <header className="flex h-18 shrink-0 items-center justify-between border-b border-[#DDE3DD] bg-white px-4 sm:px-6">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8B6742]">Property inspection</p>
-              <SheetTitle className="mt-0.5 max-w-[440px] truncate text-sm font-semibold text-[#17211D]">
+              <SheetTitle className="mt-0.5 max-w-110 truncate text-sm font-semibold text-[#17211D]">
                 {property?.title ?? 'Loading property'}
               </SheetTitle>
             </div>
@@ -108,12 +110,12 @@ export function PropertyInspectionDrawer({
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="space-y-4 p-5 sm:p-6" role="status" aria-label="Loading property">
-                <div className="aspect-[16/10] animate-pulse rounded-lg bg-[#E4E8E2]" />
+                <div className="aspect-16/10 animate-pulse rounded-lg bg-[#E4E8E2]" />
                 <div className="h-7 w-2/3 animate-pulse rounded bg-[#E4E8E2]" />
                 <div className="h-20 animate-pulse rounded bg-[#E4E8E2]" />
               </div>
             ) : errorMessage || !property ? (
-              <div className="flex min-h-[420px] flex-col items-center justify-center px-6 text-center">
+              <div className="flex min-h-105 flex-col items-center justify-center px-6 text-center">
                 <div className="grid size-12 place-items-center rounded-full bg-[#F4F1E8] text-[#8B6742]">
                   <MapPin size={20} aria-hidden="true" />
                 </div>
@@ -136,7 +138,7 @@ export function PropertyInspectionDrawer({
               </div>
             ) : (
               <div className="space-y-5 p-4 pb-28 sm:p-6 sm:pb-28">
-                <PropertyImageGallery property={property} />
+                <PropertyImageGallery property={property} isMock={isMock} />
 
                 <section className="rounded-lg border border-[#DDE3DD] bg-white p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">

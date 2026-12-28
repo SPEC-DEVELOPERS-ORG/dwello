@@ -24,7 +24,7 @@ export async function updateApiReportStatus(
   status: ReportStatus,
 ): Promise<AdminReport> {
   const response = await apiClient.patch<{ data: AdminReport }>(
-    `/admin/reports/${reportId}/status`,
+    `/admin/reports/${encodeURIComponent(reportId)}/status`,
     { status },
     { authRequired: true },
   );

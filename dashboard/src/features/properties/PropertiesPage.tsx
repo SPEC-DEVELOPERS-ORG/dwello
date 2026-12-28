@@ -4,6 +4,12 @@ import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/DataStates.tsx';
 import { useNotificationStore } from '../../stores/notification-store.ts';
 import {
+  selectCities,
+  selectCitiesError,
+  selectCitiesStatus,
+  useCitiesStore,
+} from '../../stores/cities-store.ts';
+import {
   selectOverviewData,
   selectOverviewSource,
   useOverviewStore,
@@ -26,17 +32,6 @@ import { PropertyFilters } from './components/PropertyFilters.tsx';
 import { PropertyInspectionDrawer } from './components/PropertyInspectionDrawer.tsx';
 import { PropertyTable } from './components/PropertyTable.tsx';
 import { propertySortOptions } from './constants/properties.constants.ts';
-
-const cities = [
-  { id: 1, name: 'Addis Ababa' },
-  { id: 2, name: 'Adama' },
-  { id: 3, name: 'Jimma' },
-  { id: 4, name: 'Hawassa' },
-  { id: 5, name: 'Bahir Dar' },
-  { id: 6, name: 'Gondar' },
-  { id: 7, name: 'Dire Dawa' },
-  { id: 8, name: 'Mekelle' },
-];
 
 export function PropertiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,11 +72,20 @@ export function PropertiesPage() {
   const ensureOverview = useOverviewStore((state) => state.ensureOverview);
   const overviewData = useOverviewStore(selectOverviewData);
   const overviewSource = useOverviewStore(selectOverviewSource);
+  const cities = useCitiesStore(selectCities);
+  const citiesStatus = useCitiesStore(selectCitiesStatus);
+  const citiesError = useCitiesStore(selectCitiesError);
+  const ensureCities = useCitiesStore((state) => state.ensureCities);
+  const fetchCities = useCitiesStore((state) => state.fetchCities);
   const displayedPendingPropertyCount = source === 'mock'
     ? pendingPropertyCount
     : overviewSource === 'api'
       ? overviewData?.statistics.pendingPropertyReviews ?? null
       : null;
+
+  useEffect(() => {
+    void ensureCities();
+  }, [ensureCities]);
 
   useEffect(() => {
     if (source === 'api' && overviewSource === 'api') void ensureOverview();
@@ -95,7 +99,12 @@ export function PropertiesPage() {
     typeParam && ['apartment', 'condominium', 'house', 'villa', 'studio', 'room'].includes(typeParam)
       ? typeParam as PropertyType
       : 'all';
-  const cityId: number | 'all' = cityParam ? Number(cityParam) : 'all';
+  const rawCityParam = cityParam?.trim() ?? '';
+  const parsedCityParam = /^\d+$/.test(rawCityParam) ? Number(rawCityParam) : NaN;
+  const cityId: number | 'all' =
+    Number.isSafeInteger(parsedCityParam) && parsedCityParam > 0
+      ? parsedCityParam
+      : 'all';
   const [sortField, sortDirection] = (sortParam ?? 'submittedAt:desc').split(':');
   const page = validPageParam;
 
@@ -152,13 +161,21 @@ export function PropertiesPage() {
   };
 
   useEffect(() => {
-    const rawPage = searchParams.get('page');
-    if (rawPage !== null) {
-      const parsed = Number(rawPage);
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+
+    if (rawPageParam !== null) {
+      const parsed = Number(rawPageParam);
       if (!Number.isInteger(parsed) || parsed < 1) {
-        updateParam('page', '1');
-        return;
+        next.set('page', '1');
+        changed = true;
       }
+    }
+
+    if (cityParam !== null && cityId === 'all') {
+      next.delete('city');
+      next.set('page', '1');
+      changed = true;
     }
 
     if (
@@ -166,13 +183,22 @@ export function PropertiesPage() {
       pagination.totalPages > 0 &&
       page > pagination.totalPages
     ) {
-      updateParam('page', String(pagination.totalPages));
+      next.set('page', String(pagination.totalPages));
+      changed = true;
+    }
+
+    if (changed && next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
     }
   }, [
+    cityId,
+    cityParam,
     listStatus,
     page,
     pagination.totalPages,
+    rawPageParam,
     searchParams,
+    setSearchParams,
   ]);
 
   const openProperty = (id: string) => {
@@ -293,11 +319,14 @@ export function PropertiesPage() {
         propertyType={propertyType}
         cityId={cityId}
         cities={cities}
+        citiesStatus={citiesStatus}
+        citiesError={citiesError?.message ?? null}
         activeFilterCount={activeFilterCount}
         onSearchChange={setSearch}
         onStatusChange={(value) => updateParam('status', value === 'all' ? null : value)}
         onPropertyTypeChange={(value) => updateParam('type', value === 'all' ? null : value)}
         onCityChange={(value) => updateParam('city', value === 'all' ? null : String(value))}
+        onRetryCities={() => void fetchCities()}
         onClear={clearFilters}
       />
 
@@ -345,7 +374,7 @@ export function PropertiesPage() {
           />
         </div>
       ) : (
-        <PropertyTable properties={properties} onInspect={openProperty} />
+        <PropertyTable properties={properties} isMock={source === 'mock'} onInspect={openProperty} />
       )}
 
       {properties.length > 0 && pagination.totalPages > 0 && (
@@ -381,6 +410,7 @@ export function PropertiesPage() {
           errorMessage={selectedError?.message ?? null}
           mutationErrorMessage={mutationError?.message ?? null}
           mutationInProgress={mutationInProgress}
+          isMock={source === 'mock'}
           onClose={closeProperty}
           onApprove={handleApprove}
           onReject={handleReject}

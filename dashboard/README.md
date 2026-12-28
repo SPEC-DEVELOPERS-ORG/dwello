@@ -38,6 +38,27 @@ secure HttpOnly refresh-cookie or equivalent BFF session restoration. The future
 integration must use the agreed endpoint and Axios credential handling, validate the
 backend session and retrieve the authenticated user, then verify the administrator role.
 
-## Status
+## Development
 
-🚧 To be initialized by mentors.
+Install dependencies and run the dashboard from `dashboard/`:
+
+```bash
+npm install
+npm run dev
+```
+
+Available scripts:
+
+- `npm run dev` — start the Vite dev server on `http://localhost:5174`
+- `npm run typecheck` — run TypeScript project checks (`tsc -b`)
+- `npm run build` — typecheck and create a production build
+- `npm run preview` — preview the production build on `http://localhost:5174`
+
+## Features
+
+- **Overview** — platform counts and (in mock mode) review queue, open reports queue, and property lifecycle breakdown.
+- **Properties** — searchable, filterable listing inventory (status, type, city via `GET /cities` in API mode) with inspection drawer and approve/reject actions.
+- **Users** — searchable, filterable user directory with detail drawer, owner verification toggle, and owned listings.
+- **Reports** — searchable, filterable reports directory with overview counts and status moderation actions.
+
+During local development, `ProtectedRoutes` includes a temporary `import.meta.env.DEV`-gated bypass until an administrator account is provisioned in the database. Production builds (`vite build`) always enforce authentication.

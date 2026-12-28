@@ -19,10 +19,15 @@ function AuthLoadingScreen() {
   );
 }
 
+const DEV_AUTH_BYPASS = import.meta.env.DEV;
+
 function ProtectedRoutes() {
   const status = useAuthStore((state) => state.status);
-  // if (status === 'initializing') return <AuthLoadingScreen />;
-  // if (status !== 'authenticated') return <Navigate to="/login" replace />; 
+  // Temporary dev-only bypass until an admin account is provisioned in the database.
+  // Vite statically sets import.meta.env.DEV to false in production builds.
+  if (DEV_AUTH_BYPASS) return <Outlet />;
+  if (status === 'initializing') return <AuthLoadingScreen />;
+  if (status !== 'authenticated') return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 

@@ -15,7 +15,7 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
 
   return (
     <aside
-      className="flex h-full w-[264px] flex-col bg-[#183A2D] px-4 py-5 text-white"
+      className="flex h-full w-66 flex-col bg-[#183A2D] px-4 py-5 text-white"
       aria-label="Dwello Admin navigation"
     >
       <div className="flex h-12 items-center justify-between px-2">
@@ -53,7 +53,7 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
                     `group flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#F4F1E8] ${
                       isActive
                         ? 'bg-[#2F654D] text-white'
-                        : 'text-white/72 hover:bg-white/[0.08] hover:text-white'
+                        : 'text-white/72 hover:bg-white/8 hover:text-white'
                     }`
                   }
                 >
@@ -84,8 +84,8 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
           </div>
           <p className="mt-1.5 text-xs leading-5 text-white/55">
             {isMock
-              ? 'Fictional overview records for development.'
-              : 'Overview data comes from the Dwello API.'}
+              ? 'Using mock records for local development.'
+              : 'Connected to the Dwello backend API.'}
           </p>
         </div>
       </div>

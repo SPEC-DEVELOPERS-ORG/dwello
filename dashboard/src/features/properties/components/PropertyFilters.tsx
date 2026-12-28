@@ -1,5 +1,6 @@
 import { RotateCcw, Search } from 'lucide-react';
-import type { PropertyStatus, PropertyType } from '../../../types/admin.ts';
+import type { CitiesStatus } from '../../../stores/cities-store.ts';
+import type { CitySummary, PropertyStatus, PropertyType } from '../../../types/admin.ts';
 import { propertyStatusOptions, propertyTypeOptions } from '../constants/properties.constants.ts';
 
 interface PropertyFiltersProps {
@@ -7,12 +8,15 @@ interface PropertyFiltersProps {
   status: PropertyStatus | 'all';
   propertyType: PropertyType | 'all';
   cityId: number | 'all';
-  cities: { id: number; name: string }[];
+  cities: CitySummary[];
+  citiesStatus: CitiesStatus;
+  citiesError: string | null;
   activeFilterCount: number;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: PropertyStatus | 'all') => void;
   onPropertyTypeChange: (value: PropertyType | 'all') => void;
   onCityChange: (value: number | 'all') => void;
+  onRetryCities: () => void;
   onClear: () => void;
 }
 
@@ -22,15 +26,25 @@ export function PropertyFilters({
   propertyType,
   cityId,
   cities,
+  citiesStatus,
+  citiesError,
   activeFilterCount,
   onSearchChange,
   onStatusChange,
   onPropertyTypeChange,
   onCityChange,
+  onRetryCities,
   onClear,
 }: PropertyFiltersProps) {
   const controlClass =
     'h-10 rounded-md border border-[#DDE3DD] bg-white px-3 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15';
+  const citiesLoading = citiesStatus === 'idle' || citiesStatus === 'loading';
+  const citiesEmpty = citiesStatus === 'loaded' && cities.length === 0;
+  const citySelectDisabled = citiesLoading || citiesStatus === 'error' || citiesEmpty;
+  const selectedCityMissing =
+    citiesStatus === 'loaded' &&
+    cityId !== 'all' &&
+    !cities.some((city) => city.id === cityId);
 
   return (
     <div className="rounded-lg border border-[#DDE3DD] bg-white p-3">
@@ -88,15 +102,44 @@ export function PropertyFilters({
           </label>
           <select
             id="property-city"
-            value={cityId}
+            value={selectedCityMissing ? 'all' : cityId}
+            disabled={citySelectDisabled}
+            aria-busy={citiesLoading}
             onChange={(event) => onCityChange(event.target.value === 'all' ? 'all' : Number(event.target.value))}
-            className={`${controlClass} w-full`}
+            className={`${controlClass} w-full disabled:cursor-not-allowed disabled:bg-[#F7F8F5] disabled:text-[#68736D]`}
           >
-            <option value="all">All cities</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>{city.name}</option>
-            ))}
+            {citiesLoading ? (
+              <option value="all">Loading cities...</option>
+            ) : citiesStatus === 'error' ? (
+              <option value="all">All cities (unavailable)</option>
+            ) : citiesEmpty ? (
+              <option value="all">No cities available</option>
+            ) : (
+              <>
+                <option value="all">All cities</option>
+                {cities.map((city) => (
+                  <option key={city.id} value={city.id}>{city.name}</option>
+                ))}
+              </>
+            )}
           </select>
+          {citiesStatus === 'error' && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-red-700" role="alert">
+              <span className="truncate">{citiesError ?? 'Unable to load cities.'}</span>
+              <button
+                type="button"
+                onClick={onRetryCities}
+                className="shrink-0 font-semibold text-[#2F654D] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F654D]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {selectedCityMissing && (
+            <p className="mt-1.5 text-xs text-[#68736D]">
+              Selected city filter is not in the active city list.
+            </p>
+          )}
         </div>
 
         <div className="flex items-end">
