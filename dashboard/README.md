@@ -15,6 +15,14 @@ It has its **own environment configuration** and connects to the shared [backend
 Copy `.env.example` to `.env` and configure `VITE_API_BASE_URL` for the shared backend.
 The default development value is `http://localhost:4000/api/v1`.
 
+`VITE_ADMIN_DATA_MODE` controls data providers for Overview, Properties, Users, and Reports:
+
+- Set `VITE_ADMIN_DATA_MODE=mock` for local development with mock data. This is the default when the variable is omitted in development.
+- Set `VITE_ADMIN_DATA_MODE=api` to use the shared backend API.
+- Production defaults to API mode and rejects an explicit `mock` value so production never silently serves mock dashboard data.
+
+Invalid values fail configuration instead of selecting a provider implicitly.
+
 ## Authentication
 
 The dashboard uses the backend `/auth/login`, `/auth/me`, `/auth/refresh`, and `/auth/logout`

@@ -171,8 +171,8 @@ export interface AdminPropertyListParams {
 export interface PropertiesPageResult {
   data: AdministrativePropertyDetail[];
   pagination: PaginationMeta;
-  totalProperties: number;
-  pendingPropertyCount: number;
+  totalProperties: number | null;
+  pendingPropertyCount: number | null;
 }
 
 export interface PropertyImage {
@@ -304,7 +304,18 @@ export type PropertyLifecycleCounts = Record<PropertyStatus, number>;
 
 export interface OverviewResponse {
   statistics: OverviewStatistics;
-  propertyReviewQueue: OverviewPropertySummary[];
-  openReportsQueue: OverviewReportSummary[];
-  propertyLifecycle: PropertyLifecycleCounts;
+  propertyReviewQueue: OverviewPropertySummary[] | null;
+  openReportsQueue: OverviewReportSummary[] | null;
+  propertyLifecycle: PropertyLifecycleCounts | null;
+}
+
+export interface AdminOverviewCounts {
+  pendingPropertyCount: number;
+  activePropertyCount: number;
+  userCount: number;
+  openReportCount: number;
+}
+
+export interface AdminOverviewResponse {
+  data: AdminOverviewCounts;
 }

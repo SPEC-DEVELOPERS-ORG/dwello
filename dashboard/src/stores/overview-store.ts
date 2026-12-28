@@ -11,6 +11,7 @@ interface OverviewStoreState {
   error: ApiError | null;
   source: 'mock' | 'api';
   fetchOverview: () => Promise<void>;
+  ensureOverview: () => Promise<void>;
 }
 
 export const useOverviewStore = create<OverviewStoreState>((set, get) => ({
@@ -34,6 +35,10 @@ export const useOverviewStore = create<OverviewStoreState>((set, get) => ({
           : new ApiError(0, 'OVERVIEW_FAILED', 'Unable to load overview data.'),
       });
     }
+  },
+  ensureOverview: async () => {
+    if (get().data || get().status === 'loading') return;
+    await get().fetchOverview();
   },
 }));
 

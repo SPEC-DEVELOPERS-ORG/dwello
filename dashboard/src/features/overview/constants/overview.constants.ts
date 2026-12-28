@@ -54,7 +54,7 @@ export const overviewStatisticCards: StatisticCardConfig[] = [
   {
     key: 'totalRegisteredUsers',
     label: 'Registered users',
-    detail: 'Across renter and owner accounts',
+    detail: 'Active accounts, including administrators',
     icon: Users,
     to: '/users',
     style: 'border-[#D5E0D4] bg-[#EFF3EC]',

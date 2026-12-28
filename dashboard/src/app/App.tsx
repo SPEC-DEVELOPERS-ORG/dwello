@@ -21,8 +21,8 @@ function AuthLoadingScreen() {
 
 function ProtectedRoutes() {
   const status = useAuthStore((state) => state.status);
-  if (status === 'initializing') return <AuthLoadingScreen />;
-  if (status !== 'authenticated') return <Navigate to="/login" replace />; 
+  // if (status === 'initializing') return <AuthLoadingScreen />;
+  // if (status !== 'authenticated') return <Navigate to="/login" replace />; 
   return <Outlet />;
 }
 

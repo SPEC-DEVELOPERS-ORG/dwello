@@ -3,7 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/DataStates.tsx';
 import { useNotificationStore } from '../../stores/notification-store.ts';
-import { useOverviewStore } from '../../stores/overview-store.ts';
+import {
+  selectOverviewData,
+  selectOverviewSource,
+  useOverviewStore,
+} from '../../stores/overview-store.ts';
 import {
   selectProperties,
   selectPropertiesError,
@@ -13,6 +17,7 @@ import {
   selectSelectedLoading,
   selectSelectedProperty,
   selectMutationInProgress,
+  selectPropertyMutationError,
   selectPropertiesSource,
   usePropertiesStore,
 } from '../../stores/properties-store.ts';
@@ -57,6 +62,7 @@ export function PropertiesPage() {
   const selectedLoading = usePropertiesStore(selectSelectedLoading);
   const selectedError = usePropertiesStore(selectSelectedError);
   const mutationInProgress = usePropertiesStore(selectMutationInProgress);
+  const mutationError = usePropertiesStore(selectPropertyMutationError);
   const source = usePropertiesStore(selectPropertiesSource);
   const totalProperties = usePropertiesStore((state) => state.totalProperties);
   const pendingPropertyCount = usePropertiesStore((state) => state.pendingPropertyCount);
@@ -68,6 +74,18 @@ export function PropertiesPage() {
   const clearSelected = usePropertiesStore((state) => state.clearSelected);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const fetchOverview = useOverviewStore((state) => state.fetchOverview);
+  const ensureOverview = useOverviewStore((state) => state.ensureOverview);
+  const overviewData = useOverviewStore(selectOverviewData);
+  const overviewSource = useOverviewStore(selectOverviewSource);
+  const displayedPendingPropertyCount = source === 'mock'
+    ? pendingPropertyCount
+    : overviewSource === 'api'
+      ? overviewData?.statistics.pendingPropertyReviews ?? null
+      : null;
+
+  useEffect(() => {
+    if (source === 'api' && overviewSource === 'api') void ensureOverview();
+  }, [ensureOverview, overviewSource, source]);
 
   const status: PropertyStatus | 'all' =
     statusParam && ['draft', 'pending_review', 'active', 'rented', 'rejected', 'archived'].includes(statusParam)
@@ -255,7 +273,7 @@ export function PropertiesPage() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#68736D]">Total listings</p>
-            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{totalProperties}</p>
+            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{totalProperties ?? '—'}</p>
           </div>
         </div>
         <div className="flex min-h-24 items-center gap-4 rounded-lg border border-[#D9D0BD] bg-[#F4F1E8] p-4">
@@ -264,7 +282,7 @@ export function PropertiesPage() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#68736D]">Awaiting review</p>
-            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{pendingPropertyCount}</p>
+            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{displayedPendingPropertyCount ?? '—'}</p>
           </div>
         </div>
       </div>
@@ -361,6 +379,7 @@ export function PropertiesPage() {
           property={selectedProperty}
           loading={selectedLoading}
           errorMessage={selectedError?.message ?? null}
+          mutationErrorMessage={mutationError?.message ?? null}
           mutationInProgress={mutationInProgress}
           onClose={closeProperty}
           onApprove={handleApprove}

@@ -28,6 +28,7 @@ interface PropertyInspectionDrawerProps {
   property: AdministrativePropertyDetail | null;
   loading: boolean;
   errorMessage: string | null;
+  mutationErrorMessage: string | null;
   mutationInProgress: string | null;
   onClose: () => void;
   onApprove: (propertyId: string) => Promise<boolean>;
@@ -39,6 +40,7 @@ export function PropertyInspectionDrawer({
   property,
   loading,
   errorMessage,
+  mutationErrorMessage,
   mutationInProgress,
   onClose,
   onApprove,
@@ -60,8 +62,8 @@ export function PropertyInspectionDrawer({
 
   const handleReject = async () => {
     if (!property) return;
-    if (!reason.trim()) {
-      setReasonError('Enter a meaningful rejection reason.');
+    if (reason.trim().length < 3 || reason.trim().length > 1000) {
+      setReasonError('Enter a rejection reason between 3 and 1000 characters.');
       return;
     }
     setReasonError('');
@@ -298,7 +300,16 @@ export function PropertyInspectionDrawer({
           <ConfirmationDialog
             open={approveOpen}
             title="Approve property?"
-            description={`Approve “${property.title}” and make it available with active status?`}
+            description={
+              <>
+                Approve “{property.title}” and make it available with active status?
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
+              </>
+            }
             confirmLabel="Approve property"
             busy={busy}
             onCancel={() => setApproveOpen(false)}
@@ -323,11 +334,17 @@ export function PropertyInspectionDrawer({
                   id="rejection-reason"
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
+                  maxLength={1000}
                   rows={4}
                   className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15"
                   placeholder="Explain what needs to change"
                 />
                 {reasonError && <p className="mt-1.5 text-xs font-medium text-red-700">{reasonError}</p>}
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
               </div>
             }
             confirmLabel="Reject property"
