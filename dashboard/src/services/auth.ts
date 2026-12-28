@@ -1,9 +1,11 @@
+import { ApiError } from '../lib/api/api-errors.ts';
 import { apiClient } from '../lib/api/index.ts';
+import { getTokenState } from '../lib/api/token-manager.ts';
 import type {
-  AuthSession,
   AuthUserProfile,
   LoginResponse,
   MeResponse,
+  UserRole,
 } from '../types/admin.ts';
 
 export interface LoginCredentials {
@@ -13,12 +15,28 @@ export interface LoginCredentials {
 
 // Service-level result; it does not describe a backend response contract.
 export type SessionRestorationResult =
-  | { status: 'not_configured' }
+  | { status: 'absent' }
   | {
       status: 'restored';
       user: AuthUserProfile;
-      session: AuthSession | null;
     };
+
+const ROLES: readonly UserRole[] = ['renter', 'owner', 'admin'];
+
+function isAuthUserProfile(value: unknown): value is AuthUserProfile {
+  if (!value || typeof value !== 'object') return false;
+  const user = value as Partial<AuthUserProfile>;
+  return typeof user.id === 'string'
+    && user.id.length > 0
+    && (user.email === null || typeof user.email === 'string')
+    && typeof user.fullName === 'string'
+    && (user.phone === null || typeof user.phone === 'string')
+    && typeof user.role === 'string'
+    && ROLES.includes(user.role)
+    && typeof user.isVerified === 'boolean'
+    && (user.avatarPath === null || typeof user.avatarPath === 'string')
+    && typeof user.createdAt === 'string';
+}
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
@@ -27,7 +45,16 @@ export const authService = {
   },
 
   async restoreSession(): Promise<SessionRestorationResult> {
-    return { status: 'not_configured' };
+    if (!getTokenState().session) return { status: 'absent' };
+
+    // authRequired lets the interceptor refresh an expired access token once,
+    // using the shared in-flight refresh, before this profile request is sent.
+    const response = await apiClient.get<MeResponse>('/auth/me', { authRequired: true });
+    if (!isAuthUserProfile(response.data?.user)) {
+      throw new ApiError(0, 'INVALID_RESPONSE', 'The server returned an invalid session.');
+    }
+
+    return { status: 'restored', user: response.data.user };
   },
 
   async me(): Promise<MeResponse> {

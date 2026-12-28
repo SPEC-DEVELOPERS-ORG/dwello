@@ -4,5 +4,5 @@ import { installAuthInterceptors } from './auth-interceptors.ts';
 installAuthInterceptors(axiosInstance);
 
 export { axiosInstance as apiClient } from './axios-instance.ts';
-export { setAuthUserUpdateHandler } from './auth-interceptors.ts';
+export { refreshStoredSession, setAuthUserUpdateHandler } from './auth-interceptors.ts';
 export { ApiError, normalizeApiError } from './api-errors.ts';
