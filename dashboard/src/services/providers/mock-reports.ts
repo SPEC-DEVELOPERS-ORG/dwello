@@ -1,3 +1,4 @@
+import { ApiError } from '../../lib/api/api-errors.ts';
 import type {
   AdminReport,
   PaginatedResponse,
@@ -149,6 +150,10 @@ function cloneReport(report: AdminReport): AdminReport {
   };
 }
 
+export function getMockReportRecords(): AdminReport[] {
+  return reports.map(cloneReport);
+}
+
 export async function listMockReports(
   params: ReportListParams,
 ): Promise<PaginatedResponse<AdminReport>> {
@@ -186,14 +191,41 @@ export async function listMockReports(
   };
 }
 
+export async function getMockReport(reportId: string): Promise<AdminReport> {
+  await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 180));
+  const report = reports.find((item) => item.id === reportId);
+  if (!report) throw new ApiError(404, 'NOT_FOUND', 'Report not found.');
+  return cloneReport(report);
+}
+
 export async function updateMockReportStatus(
   reportId: string,
   status: ReportStatus,
+  note?: string,
 ): Promise<AdminReport> {
   await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 220));
 
   const index = reports.findIndex((report) => report.id === reportId);
-  if (index === -1) throw new Error('Report not found.');
+  if (index === -1) throw new ApiError(404, 'NOT_FOUND', 'Report not found.');
+
+  const trimmedNote = note?.trim();
+  const isFinal = status === 'resolved' || status === 'dismissed';
+  if (trimmedNote && !isFinal) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      'A note is only allowed when the report is resolved or dismissed.',
+      'note',
+    );
+  }
+  if (trimmedNote && trimmedNote.length > 1000) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      'The note must be 1000 characters or fewer.',
+      'note',
+    );
+  }
 
   const report = reports[index];
   if (status === 'open' && report.reporter) {
@@ -204,7 +236,11 @@ export async function updateMockReportStatus(
       other.reporter?.id === report.reporter?.id,
     );
     if (hasOpenDuplicate) {
-      throw new Error('The same reporter already has an open report about this listing.');
+      throw new ApiError(
+        409,
+        'CONFLICT',
+        'The same reporter already has an open report about this listing.',
+      );
     }
   }
 
@@ -213,7 +249,7 @@ export async function updateMockReportStatus(
     status,
     reviewedBy: { id: 'c1000000-0000-4000-8000-000000000001', fullName: 'Meron Admin' },
     reviewedAt: new Date().toISOString(),
-    resolutionNote: null,
+    resolutionNote: isFinal && trimmedNote ? trimmedNote : null,
   };
   reports[index] = updated;
   return cloneReport(updated);

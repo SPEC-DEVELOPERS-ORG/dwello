@@ -19,13 +19,27 @@ export async function listApiReports(
   return response.data;
 }
 
+export async function getApiReport(reportId: string): Promise<AdminReport> {
+  const response = await apiClient.get<{ data: AdminReport }>(
+    `/admin/reports/${encodeURIComponent(reportId)}`,
+    { authRequired: true },
+  );
+  return response.data.data;
+}
+
 export async function updateApiReportStatus(
   reportId: string,
   status: ReportStatus,
+  note?: string,
 ): Promise<AdminReport> {
+  const trimmedNote = note?.trim();
+  const isFinal = status === 'resolved' || status === 'dismissed';
+  const body: { status: ReportStatus; note?: string } = { status };
+  if (isFinal && trimmedNote) body.note = trimmedNote;
+
   const response = await apiClient.patch<{ data: AdminReport }>(
-    `/admin/reports/${reportId}/status`,
-    { status },
+    `/admin/reports/${encodeURIComponent(reportId)}/status`,
+    body,
     { authRequired: true },
   );
   return response.data.data;

@@ -22,3 +22,17 @@ export function propertyLocation(property: AdministrativePropertyDetail): string
 export function humanizePropertyStatus(status: string): string {
   return status.replaceAll('_', ' ');
 }
+
+export function getSafeImageUrl(rawUrl: string | null | undefined): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}

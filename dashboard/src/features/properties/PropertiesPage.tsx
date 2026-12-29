@@ -3,7 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/DataStates.tsx';
 import { useNotificationStore } from '../../stores/notification-store.ts';
-import { useOverviewStore } from '../../stores/overview-store.ts';
+import {
+  selectCities,
+  selectCitiesError,
+  selectCitiesStatus,
+  useCitiesStore,
+} from '../../stores/cities-store.ts';
+import {
+  selectOverviewData,
+  selectOverviewSource,
+  useOverviewStore,
+} from '../../stores/overview-store.ts';
 import {
   selectProperties,
   selectPropertiesError,
@@ -13,6 +23,7 @@ import {
   selectSelectedLoading,
   selectSelectedProperty,
   selectMutationInProgress,
+  selectPropertyMutationError,
   selectPropertiesSource,
   usePropertiesStore,
 } from '../../stores/properties-store.ts';
@@ -22,16 +33,7 @@ import { PropertyInspectionDrawer } from './components/PropertyInspectionDrawer.
 import { PropertyTable } from './components/PropertyTable.tsx';
 import { propertySortOptions } from './constants/properties.constants.ts';
 
-const cities = [
-  { id: 1, name: 'Addis Ababa' },
-  { id: 2, name: 'Adama' },
-  { id: 3, name: 'Jimma' },
-  { id: 4, name: 'Hawassa' },
-  { id: 5, name: 'Bahir Dar' },
-  { id: 6, name: 'Gondar' },
-  { id: 7, name: 'Dire Dawa' },
-  { id: 8, name: 'Mekelle' },
-];
+const validSortValues = new Set<string>(propertySortOptions.map((option) => option.value));
 
 export function PropertiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,6 +59,7 @@ export function PropertiesPage() {
   const selectedLoading = usePropertiesStore(selectSelectedLoading);
   const selectedError = usePropertiesStore(selectSelectedError);
   const mutationInProgress = usePropertiesStore(selectMutationInProgress);
+  const mutationError = usePropertiesStore(selectPropertyMutationError);
   const source = usePropertiesStore(selectPropertiesSource);
   const totalProperties = usePropertiesStore((state) => state.totalProperties);
   const pendingPropertyCount = usePropertiesStore((state) => state.pendingPropertyCount);
@@ -65,9 +68,31 @@ export function PropertiesPage() {
   const fetchProperty = usePropertiesStore((state) => state.fetchProperty);
   const approveProperty = usePropertiesStore((state) => state.approveProperty);
   const rejectProperty = usePropertiesStore((state) => state.rejectProperty);
+  const clearMutationError = usePropertiesStore((state) => state.clearMutationError);
   const clearSelected = usePropertiesStore((state) => state.clearSelected);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const fetchOverview = useOverviewStore((state) => state.fetchOverview);
+  const ensureOverview = useOverviewStore((state) => state.ensureOverview);
+  const overviewData = useOverviewStore(selectOverviewData);
+  const overviewSource = useOverviewStore(selectOverviewSource);
+  const cities = useCitiesStore(selectCities);
+  const citiesStatus = useCitiesStore(selectCitiesStatus);
+  const citiesError = useCitiesStore(selectCitiesError);
+  const ensureCities = useCitiesStore((state) => state.ensureCities);
+  const fetchCities = useCitiesStore((state) => state.fetchCities);
+  const displayedPendingPropertyCount = source === 'mock'
+    ? pendingPropertyCount
+    : overviewSource === 'api'
+      ? overviewData?.statistics.pendingPropertyReviews ?? null
+      : null;
+
+  useEffect(() => {
+    void ensureCities();
+  }, [ensureCities]);
+
+  useEffect(() => {
+    if (source === 'api' && overviewSource === 'api') void ensureOverview();
+  }, [ensureOverview, overviewSource, source]);
 
   const status: PropertyStatus | 'all' =
     statusParam && ['draft', 'pending_review', 'active', 'rented', 'rejected', 'archived'].includes(statusParam)
@@ -77,8 +102,16 @@ export function PropertiesPage() {
     typeParam && ['apartment', 'condominium', 'house', 'villa', 'studio', 'room'].includes(typeParam)
       ? typeParam as PropertyType
       : 'all';
-  const cityId: number | 'all' = cityParam ? Number(cityParam) : 'all';
-  const [sortField, sortDirection] = (sortParam ?? 'submittedAt:desc').split(':');
+  const rawCityParam = cityParam?.trim() ?? '';
+  const parsedCityParam = /^\d+$/.test(rawCityParam) ? Number(rawCityParam) : NaN;
+  const cityId: number | 'all' =
+    Number.isSafeInteger(parsedCityParam) && parsedCityParam > 0
+      ? parsedCityParam
+      : 'all';
+  const resolvedSort = sortParam && validSortValues.has(sortParam)
+    ? sortParam
+    : 'submittedAt:desc';
+  const [sortField, sortDirection] = resolvedSort.split(':');
   const page = validPageParam;
 
   useEffect(() => setSearch(queryParam), [queryParam]);
@@ -134,13 +167,27 @@ export function PropertiesPage() {
   };
 
   useEffect(() => {
-    const rawPage = searchParams.get('page');
-    if (rawPage !== null) {
-      const parsed = Number(rawPage);
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+
+    if (rawPageParam !== null) {
+      const parsed = Number(rawPageParam);
       if (!Number.isInteger(parsed) || parsed < 1) {
-        updateParam('page', '1');
-        return;
+        next.set('page', '1');
+        changed = true;
       }
+    }
+
+    if (cityParam !== null && cityId === 'all') {
+      next.delete('city');
+      next.set('page', '1');
+      changed = true;
+    }
+
+    if (sortParam !== null && !validSortValues.has(sortParam)) {
+      next.delete('sort');
+      next.set('page', '1');
+      changed = true;
     }
 
     if (
@@ -148,13 +195,23 @@ export function PropertiesPage() {
       pagination.totalPages > 0 &&
       page > pagination.totalPages
     ) {
-      updateParam('page', String(pagination.totalPages));
+      next.set('page', String(pagination.totalPages));
+      changed = true;
+    }
+
+    if (changed && next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
     }
   }, [
+    cityId,
+    cityParam,
     listStatus,
     page,
     pagination.totalPages,
+    rawPageParam,
     searchParams,
+    setSearchParams,
+    sortParam,
   ]);
 
   const openProperty = (id: string) => {
@@ -207,13 +264,18 @@ export function PropertiesPage() {
   };
 
   const handleReject = async (id: string, reason: string) => {
+    const target = selectedProperty?.id === id
+      ? selectedProperty
+      : properties.find((item) => item.id === id);
+    const wasActive = target?.status === 'active';
     const succeeded = await rejectProperty(id, reason);
     if (!succeeded) return false;
-    const property = properties.find((item) => item.id === id);
     addNotification({
       tone: 'success',
-      title: 'Property rejected',
-      message: `“${property?.title ?? 'The property'}” was rejected with a saved reason.`,
+      title: wasActive ? 'Listing taken down' : 'Property rejected',
+      message: wasActive
+        ? `“${target?.title ?? 'The listing'}” was removed from active listings and marked rejected.`
+        : `“${target?.title ?? 'The property'}” was rejected with a saved reason.`,
     });
     refreshList();
     void fetchOverview();
@@ -255,7 +317,7 @@ export function PropertiesPage() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#68736D]">Total listings</p>
-            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{totalProperties}</p>
+            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{totalProperties ?? '—'}</p>
           </div>
         </div>
         <div className="flex min-h-24 items-center gap-4 rounded-lg border border-[#D9D0BD] bg-[#F4F1E8] p-4">
@@ -264,7 +326,7 @@ export function PropertiesPage() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#68736D]">Awaiting review</p>
-            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{pendingPropertyCount}</p>
+            <p className="mt-1 font-serif text-3xl leading-none text-[#17211D]">{displayedPendingPropertyCount ?? '—'}</p>
           </div>
         </div>
       </div>
@@ -275,11 +337,14 @@ export function PropertiesPage() {
         propertyType={propertyType}
         cityId={cityId}
         cities={cities}
+        citiesStatus={citiesStatus}
+        citiesError={citiesError?.message ?? null}
         activeFilterCount={activeFilterCount}
         onSearchChange={setSearch}
         onStatusChange={(value) => updateParam('status', value === 'all' ? null : value)}
         onPropertyTypeChange={(value) => updateParam('type', value === 'all' ? null : value)}
         onCityChange={(value) => updateParam('city', value === 'all' ? null : String(value))}
+        onRetryCities={() => void fetchCities()}
         onClear={clearFilters}
       />
 
@@ -327,7 +392,7 @@ export function PropertiesPage() {
           />
         </div>
       ) : (
-        <PropertyTable properties={properties} onInspect={openProperty} />
+        <PropertyTable properties={properties} isMock={source === 'mock'} onInspect={openProperty} />
       )}
 
       {properties.length > 0 && pagination.totalPages > 0 && (
@@ -361,10 +426,13 @@ export function PropertiesPage() {
           property={selectedProperty}
           loading={selectedLoading}
           errorMessage={selectedError?.message ?? null}
+          mutationErrorMessage={mutationError?.message ?? null}
           mutationInProgress={mutationInProgress}
+          isMock={source === 'mock'}
           onClose={closeProperty}
           onApprove={handleApprove}
           onReject={handleReject}
+          onClearMutationError={clearMutationError}
           onRetry={retrySelected}
         />
       )}

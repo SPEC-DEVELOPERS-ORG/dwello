@@ -1,10 +1,14 @@
+import { ApiError } from '../../lib/api/api-errors.ts';
 import type {
   AdministrativeUser,
   PaginatedResponse,
   UserListParams,
   OwnerPropertyListing,
 } from '../../types/admin.ts';
-import { getMockPropertyRecords } from '../mocks/property-repository.ts';
+import {
+  archiveMockPropertiesByOwnerName,
+  getMockPropertyRecords,
+} from '../mocks/property-repository.ts';
 
 const users: AdministrativeUser[] = [
   {
@@ -275,6 +279,10 @@ const users: AdministrativeUser[] = [
 
 const cloneUser = (user: AdministrativeUser): AdministrativeUser => ({ ...user });
 
+export function getMockActiveUserCount(): number {
+  return users.filter((user) => user.removedAt === null).length;
+}
+
 export async function listMockUsers(
   params: UserListParams,
 ): Promise<PaginatedResponse<AdministrativeUser>> {
@@ -284,6 +292,10 @@ export async function listMockUsers(
   const filtered = users
     .filter((user) => {
       if (params.role && user.role !== params.role) return false;
+      if (params.verification) {
+        if (user.role !== 'owner') return false;
+        if (user.isVerified !== (params.verification === 'verified')) return false;
+      }
       if (params.account === 'active' && user.removedAt !== null) return false;
       if (params.account === 'removed' && user.removedAt === null) return false;
       if (search) {
@@ -333,6 +345,40 @@ export async function setMockUserVerification(
     verifiedAt: isVerified ? new Date().toISOString() : null,
   };
   users[index] = updated;
+  return cloneUser(updated);
+}
+
+export async function removeMockUser(
+  userId: string,
+  reason: string,
+): Promise<AdministrativeUser> {
+  await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 220));
+  const trimmed = reason.trim();
+  if (trimmed.length < 3 || trimmed.length > 1000) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      'The removal reason must be between 3 and 1000 characters.',
+      'reason',
+    );
+  }
+  const index = users.findIndex((item) => item.id === userId);
+  if (index === -1) throw new ApiError(404, 'NOT_FOUND', 'User not found.');
+  if (users[index].role === 'admin') {
+    throw new ApiError(403, 'FORBIDDEN', 'Admin accounts cannot be removed through the API.');
+  }
+  if (users[index].removedAt) {
+    throw new ApiError(409, 'CONFLICT', 'This account has already been removed.');
+  }
+  const updated: AdministrativeUser = {
+    ...users[index],
+    removedAt: new Date().toISOString(),
+    removalReason: trimmed,
+  };
+  users[index] = updated;
+  if (updated.role === 'owner') {
+    archiveMockPropertiesByOwnerName(updated.fullName);
+  }
   return cloneUser(updated);
 }
 

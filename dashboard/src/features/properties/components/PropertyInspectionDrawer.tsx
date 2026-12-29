@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Ban,
   BedDouble,
   Bath,
   Check,
@@ -28,10 +29,13 @@ interface PropertyInspectionDrawerProps {
   property: AdministrativePropertyDetail | null;
   loading: boolean;
   errorMessage: string | null;
+  mutationErrorMessage: string | null;
   mutationInProgress: string | null;
+  isMock?: boolean;
   onClose: () => void;
   onApprove: (propertyId: string) => Promise<boolean>;
   onReject: (propertyId: string, reason: string) => Promise<boolean>;
+  onClearMutationError?: () => void;
   onRetry: () => void;
 }
 
@@ -39,10 +43,13 @@ export function PropertyInspectionDrawer({
   property,
   loading,
   errorMessage,
+  mutationErrorMessage,
   mutationInProgress,
+  isMock = false,
   onClose,
   onApprove,
   onReject,
+  onClearMutationError,
   onRetry,
 }: PropertyInspectionDrawerProps) {
   const [approveOpen, setApproveOpen] = useState(false);
@@ -57,11 +64,13 @@ export function PropertyInspectionDrawer({
   }, [property?.id]);
 
   const busy = Boolean(property && mutationInProgress === property.id);
+  const isActiveListing = property?.status === 'active';
+  const canModerate = property?.status === 'pending_review' || isActiveListing;
 
   const handleReject = async () => {
     if (!property) return;
-    if (!reason.trim()) {
-      setReasonError('Enter a meaningful rejection reason.');
+    if (reason.trim().length < 3 || reason.trim().length > 1000) {
+      setReasonError('Enter a rejection reason between 3 and 1000 characters.');
       return;
     }
     setReasonError('');
@@ -73,7 +82,13 @@ export function PropertyInspectionDrawer({
   };
 
   return (
-    <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+    <Sheet
+      open={sheetOpen}
+      onOpenChange={(open) => {
+        if (!open && (busy || approveOpen || rejectOpen)) return;
+        setSheetOpen(open);
+      }}
+    >
       <SheetContent
         onCloseAutoFocus={onClose}
         onEscapeKeyDown={(event) => {
@@ -83,12 +98,12 @@ export function PropertyInspectionDrawer({
           if (approveOpen || rejectOpen) event.preventDefault();
         }}
       >
-        <SheetPanel className="sm:max-w-[680px]">
+        <SheetPanel className="sm:max-w-170">
           <SheetDescription className="sr-only">Property listing details and moderation status.</SheetDescription>
-          <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#DDE3DD] bg-white px-4 sm:px-6">
+          <header className="flex h-18 shrink-0 items-center justify-between border-b border-[#DDE3DD] bg-white px-4 sm:px-6">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8B6742]">Property inspection</p>
-              <SheetTitle className="mt-0.5 max-w-[440px] truncate text-sm font-semibold text-[#17211D]">
+              <SheetTitle className="mt-0.5 max-w-110 truncate text-sm font-semibold text-[#17211D]">
                 {property?.title ?? 'Loading property'}
               </SheetTitle>
             </div>
@@ -106,12 +121,12 @@ export function PropertyInspectionDrawer({
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="space-y-4 p-5 sm:p-6" role="status" aria-label="Loading property">
-                <div className="aspect-[16/10] animate-pulse rounded-lg bg-[#E4E8E2]" />
+                <div className="aspect-16/10 animate-pulse rounded-lg bg-[#E4E8E2]" />
                 <div className="h-7 w-2/3 animate-pulse rounded bg-[#E4E8E2]" />
                 <div className="h-20 animate-pulse rounded bg-[#E4E8E2]" />
               </div>
             ) : errorMessage || !property ? (
-              <div className="flex min-h-[420px] flex-col items-center justify-center px-6 text-center">
+              <div className="flex min-h-105 flex-col items-center justify-center px-6 text-center">
                 <div className="grid size-12 place-items-center rounded-full bg-[#F4F1E8] text-[#8B6742]">
                   <MapPin size={20} aria-hidden="true" />
                 </div>
@@ -134,7 +149,7 @@ export function PropertyInspectionDrawer({
               </div>
             ) : (
               <div className="space-y-5 p-4 pb-28 sm:p-6 sm:pb-28">
-                <PropertyImageGallery property={property} />
+                <PropertyImageGallery property={property} isMock={isMock} />
 
                 <section className="rounded-lg border border-[#DDE3DD] bg-white p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -270,25 +285,52 @@ export function PropertyInspectionDrawer({
             )}
           </div>
 
-          {property && property.status === 'pending_review' && (
+          {property && canModerate && (
             <footer className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-[#DDE3DD] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
-              <button
-                type="button"
-                onClick={() => setRejectOpen(true)}
-                disabled={busy}
-                className="h-10 rounded-md border border-red-200 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
-              >
-                Reject
-              </button>
-              <button
-                type="button"
-                onClick={() => setApproveOpen(true)}
-                disabled={busy}
-                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2F654D] px-4 text-sm font-semibold text-white outline-none hover:bg-[#24533F] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
-              >
-                <Check size={16} aria-hidden="true" />
-                Approve
-              </button>
+              {isActiveListing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearMutationError?.();
+                    setReason('');
+                    setReasonError('');
+                    setRejectOpen(true);
+                  }}
+                  disabled={busy}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
+                >
+                  <Ban size={15} aria-hidden="true" />
+                  Take down listing
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearMutationError?.();
+                      setReason('');
+                      setReasonError('');
+                      setRejectOpen(true);
+                    }}
+                    disabled={busy}
+                    className="h-10 rounded-md border border-red-200 px-4 text-sm font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearMutationError?.();
+                      setApproveOpen(true);
+                    }}
+                    disabled={busy}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2F654D] px-4 text-sm font-semibold text-white outline-none hover:bg-[#24533F] focus-visible:ring-2 focus-visible:ring-[#2F654D] disabled:opacity-50"
+                  >
+                    <Check size={16} aria-hidden="true" />
+                    Approve
+                  </button>
+                </>
+              )}
             </footer>
           )}
         </SheetPanel>
@@ -298,10 +340,22 @@ export function PropertyInspectionDrawer({
           <ConfirmationDialog
             open={approveOpen}
             title="Approve property?"
-            description={`Approve “${property.title}” and make it available with active status?`}
+            description={
+              <>
+                Approve “{property.title}” and make it available with active status?
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
+              </>
+            }
             confirmLabel="Approve property"
             busy={busy}
-            onCancel={() => setApproveOpen(false)}
+            onCancel={() => {
+              onClearMutationError?.();
+              setApproveOpen(false);
+            }}
             onConfirm={async () => {
               const succeeded = await onApprove(property.id);
               if (succeeded) {
@@ -312,28 +366,54 @@ export function PropertyInspectionDrawer({
           />
           <ConfirmationDialog
             open={rejectOpen}
-            title="Reject property?"
+            title={isActiveListing ? 'Take down active listing?' : 'Reject property?'}
             description={
               <div>
-                <p>Reject “{property.title}” and save the reason below.</p>
+                <p>
+                  {isActiveListing
+                    ? `Taking down “${property.title}” removes it from public active listings and sets its status to rejected with the saved reason below.`
+                    : `Reject “${property.title}” and save the reason below.`}
+                </p>
                 <label htmlFor="rejection-reason" className="mt-3 block text-xs font-semibold text-[#17211D]">
-                  Rejection reason
+                  {isActiveListing ? 'Takedown reason' : 'Rejection reason'}{' '}
+                  <span className="font-normal text-[#68736D]">(required)</span>
                 </label>
                 <textarea
                   id="rejection-reason"
                   value={reason}
-                  onChange={(event) => setReason(event.target.value)}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    if (reasonError) setReasonError('');
+                  }}
+                  maxLength={1000}
                   rows={4}
-                  className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15"
-                  placeholder="Explain what needs to change"
+                  disabled={busy}
+                  className="mt-1.5 w-full resize-none rounded-md border border-[#DDE3DD] px-3 py-2 text-sm text-[#17211D] outline-none focus:border-[#2F654D] focus:ring-2 focus:ring-[#2F654D]/15 disabled:bg-[#F7F8F5]"
+                  placeholder={isActiveListing
+                    ? 'Explain why this active listing is being taken down'
+                    : 'Explain what needs to change'}
                 />
-                {reasonError && <p className="mt-1.5 text-xs font-medium text-red-700">{reasonError}</p>}
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#68736D]">
+                  <span>3–1000 characters</span>
+                  <span className="tabular-nums">{reason.length}/1000</span>
+                </div>
+                {reasonError && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{reasonError}</p>}
+                {mutationErrorMessage && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                    {mutationErrorMessage}
+                  </p>
+                )}
               </div>
             }
-            confirmLabel="Reject property"
+            confirmLabel={isActiveListing ? 'Take down listing' : 'Reject property'}
             destructive
             busy={busy}
-            onCancel={() => setRejectOpen(false)}
+            onCancel={() => {
+              onClearMutationError?.();
+              setRejectOpen(false);
+              setReason('');
+              setReasonError('');
+            }}
             onConfirm={() => void handleReject()}
           />
         </>

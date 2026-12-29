@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Expand, ImageOff, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Dialog,
   DialogClose,
@@ -9,33 +9,64 @@ import {
   DialogTrigger,
 } from '../../../components/ui/dialog.tsx';
 import type { AdministrativePropertyDetail } from '../../../types/admin.ts';
+import { getSafeImageUrl } from '../utils/properties.utils.ts';
 
-export function PropertyImageGallery({ property }: { property: AdministrativePropertyDetail }) {
+interface PropertyImageGalleryProps {
+  property: AdministrativePropertyDetail;
+  isMock?: boolean;
+}
+
+export function PropertyImageGallery({
+  property,
+  isMock = false,
+}: PropertyImageGalleryProps) {
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, true>>({});
 
-  useEffect(() => setIndex(0), [property.id]);
+  const orderedImages = useMemo(
+    () => [...property.images].sort((a, b) => a.position - b.position),
+    [property.images],
+  );
 
-  if (property.images.length === 0) {
+  useEffect(() => {
+    setIndex(0);
+    setExpanded(false);
+    setFailedImages({});
+  }, [property.id]);
+
+  if (orderedImages.length === 0) {
     return (
-      <div className="grid aspect-[16/10] place-items-center rounded-lg border border-[#DDE3DD] bg-[#F4F1E8]">
+      <div className="grid aspect-16/10 place-items-center rounded-lg border border-[#DDE3DD] bg-[#F4F1E8]">
         <div className="text-center">
           <ImageOff size={24} className="mx-auto text-[#68736D]" aria-hidden="true" />
-          <p className="mt-2 text-xs font-semibold text-[#68736D]">No property photos in mock data</p>
+          <p className="mt-2 text-xs font-semibold text-[#68736D]">No property photos available</p>
         </div>
       </div>
     );
   }
 
-  const image = property.images[index];
+  const safeIndex = Math.min(index, orderedImages.length - 1);
+  const image = orderedImages[safeIndex];
+  const imageUrl = getSafeImageUrl(image.url);
+  const showMockIllustration = isMock && image.url === null;
+  const hasRealImage = Boolean(imageUrl && !failedImages[image.id]);
+  const markFailed = () => {
+    setFailedImages((current) => (current[image.id] ? current : { ...current, [image.id]: true }));
+  };
 
   return (
     <Dialog open={expanded} onOpenChange={setExpanded}>
       <>
-        <div className="relative aspect-[16/10] overflow-hidden rounded-lg border border-[#DDE3DD] bg-[#E8E9DD]">
-          {image.url ? (
-            <img src={image.url} alt={property.title} className="size-full object-cover" />
-          ) : (
+        <div className="relative aspect-16/10 overflow-hidden rounded-lg border border-[#DDE3DD] bg-[#E8E9DD]">
+          {hasRealImage && imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={property.title}
+              onError={markFailed}
+              className="size-full object-cover"
+            />
+          ) : showMockIllustration ? (
             <svg viewBox="0 0 640 400" className="size-full" role="img" aria-label={`Illustration for ${property.title}`}>
               <rect width="640" height="400" fill="#E8E9DD" />
               <circle cx="510" cy="85" r="44" fill="#F4F1E8" />
@@ -46,25 +77,46 @@ export function PropertyImageGallery({ property }: { property: AdministrativePro
               <rect x="130" y="245" width="64" height="58" fill="#F4F1E8" />
               <rect x="344" y="245" width="64" height="58" fill="#F4F1E8" />
             </svg>
+          ) : (
+            <div className="grid size-full place-items-center bg-[#F4F1E8]">
+              <div className="text-center">
+                <ImageOff size={24} className="mx-auto text-[#68736D]" aria-hidden="true" />
+                <p className="mt-2 text-xs font-semibold text-[#68736D]">Image unavailable</p>
+              </div>
+            </div>
           )}
-          <span className="absolute bottom-3 left-3 rounded-md bg-[#183A2D]/85 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">
-            Illustrative image
-          </span>
-          <DialogTrigger asChild>
-            <button
-              type="button"
-              className="absolute right-3 top-3 grid size-9 place-items-center rounded-md border border-white/40 bg-[#17211D]/45 text-white outline-none hover:bg-[#17211D]/65 focus-visible:ring-2 focus-visible:ring-white"
-              aria-label="View image larger"
-            >
-              <Expand size={16} aria-hidden="true" />
-            </button>
-          </DialogTrigger>
-          {property.images.length > 1 && (
+          {showMockIllustration && (
+            <span className="absolute bottom-3 left-3 rounded-md bg-[#183A2D]/85 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">
+              Illustrative image
+            </span>
+          )}
+          {(hasRealImage || showMockIllustration) && (
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                className="absolute right-3 top-3 grid size-9 place-items-center rounded-md border border-white/40 bg-[#17211D]/45 text-white outline-none hover:bg-[#17211D]/65 focus-visible:ring-2 focus-visible:ring-white"
+                aria-label="View image larger"
+              >
+                <Expand size={16} aria-hidden="true" />
+              </button>
+            </DialogTrigger>
+          )}
+          {orderedImages.length > 1 && (
             <div className="absolute bottom-3 right-3 flex gap-1">
-              <button type="button" onClick={() => setIndex((index - 1 + property.images.length) % property.images.length)} className="grid size-8 place-items-center rounded-md bg-white/90 text-[#17211D] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2F654D]" aria-label="Previous image">
+              <button
+                type="button"
+                onClick={() => setIndex((safeIndex - 1 + orderedImages.length) % orderedImages.length)}
+                className="grid size-8 place-items-center rounded-md bg-white/90 text-[#17211D] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2F654D]"
+                aria-label="Previous image"
+              >
                 <ChevronLeft size={16} aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => setIndex((index + 1) % property.images.length)} className="grid size-8 place-items-center rounded-md bg-white/90 text-[#17211D] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2F654D]" aria-label="Next image">
+              <button
+                type="button"
+                onClick={() => setIndex((safeIndex + 1) % orderedImages.length)}
+                className="grid size-8 place-items-center rounded-md bg-white/90 text-[#17211D] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2F654D]"
+                aria-label="Next image"
+              >
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
@@ -73,7 +125,7 @@ export function PropertyImageGallery({ property }: { property: AdministrativePro
 
         <DialogContent
           overlayClassName="z-[119] bg-[#17211D]/85"
-          className="inset-0 z-[120] flex max-h-screen max-w-none translate-x-0 translate-y-0 items-center justify-center gap-0 rounded-none border-0 bg-transparent p-4 shadow-none sm:p-6"
+          className="inset-0 z-120 flex max-h-screen max-w-none translate-x-0 translate-y-0 items-center justify-center gap-0 rounded-none border-0 bg-transparent p-4 shadow-none sm:p-6"
         >
           <DialogTitle className="sr-only">Expanded property image</DialogTitle>
           <DialogDescription className="sr-only">
@@ -89,15 +141,23 @@ export function PropertyImageGallery({ property }: { property: AdministrativePro
             </button>
           </DialogClose>
           <div className="relative max-h-[85vh] max-w-[90vw] overflow-hidden rounded-lg bg-[#E8E9DD]">
-            {image.url ? (
+            {hasRealImage && imageUrl ? (
               <img
-                src={image.url}
+                src={imageUrl}
                 alt={property.title}
+                onError={markFailed}
                 className="max-h-[85vh] max-w-[90vw] object-contain"
               />
-            ) : (
+            ) : showMockIllustration ? (
               <div className="grid h-[70vh] w-[90vw] max-w-5xl place-items-center text-sm text-[#68736D]">
                 Illustrative property image
+              </div>
+            ) : (
+              <div className="grid h-[70vh] w-[90vw] max-w-5xl place-items-center bg-[#F4F1E8] text-sm text-[#68736D]">
+                <div className="text-center">
+                  <ImageOff size={28} className="mx-auto text-[#68736D]" aria-hidden="true" />
+                  <p className="mt-2 font-semibold">Image unavailable</p>
+                </div>
               </div>
             )}
           </div>

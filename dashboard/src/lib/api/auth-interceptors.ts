@@ -4,7 +4,7 @@ import axios, {
 } from 'axios';
 import type { AuthSession, AuthUserProfile, LoginResponse } from '../../types/admin.ts';
 import { ApiError, normalizeApiError } from './api-errors.ts';
-import { failSession, getTokenState, rotateSession } from './token-manager.ts';
+import { failSession, getTokenState, isAuthSession, rotateSession } from './token-manager.ts';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -74,7 +74,18 @@ async function refreshSession(
 
       if (getTokenState().generation !== expectedGeneration) throw sessionChangedError();
 
-      if (!authUserUpdateHandler?.(response.data.user)) {
+      const nextSession = response.data?.session;
+      if (!isAuthSession(nextSession) || nextSession.expiresAt <= Math.floor(Date.now() / 1000)) {
+        const error = new ApiError(
+          401,
+          'UNAUTHORIZED',
+          'Session expired, please log in again.',
+        );
+        failSession(expectedGeneration, error);
+        throw error;
+      }
+
+      if (!response.data?.user || !authUserUpdateHandler?.(response.data.user)) {
         const error = new ApiError(
           403,
           'FORBIDDEN',
@@ -84,8 +95,8 @@ async function refreshSession(
         throw error;
       }
 
-      if (!rotateSession(response.data.session, expectedGeneration)) throw sessionChangedError();
-      return response.data.session;
+      if (!rotateSession(nextSession, expectedGeneration)) throw sessionChangedError();
+      return nextSession;
     } catch (error) {
       const normalized = normalizeApiError(error);
       if (isInvalidRefreshError(normalized)) failSession(expectedGeneration, normalized);
@@ -98,6 +109,11 @@ async function refreshSession(
   flight.promise = promise;
   refreshFlight = flight;
   return promise;
+}
+
+/** Joins the in-flight refresh for the current session, if one exists. */
+export function refreshStoredSession(client: AxiosInstance): Promise<AuthSession> {
+  return refreshSession(client, getTokenState().generation);
 }
 
 function setAuthorization(

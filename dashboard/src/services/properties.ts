@@ -16,33 +16,28 @@ import {
   rejectApiProperty,
 } from './providers/api-properties.ts';
 import {
-  selectPropertiesProvider,
-  type PropertiesProviderMode,
-} from './properties-provider-selection.ts';
+  adminDataProviderMode,
+  type AdminDataProviderMode,
+} from './admin-data-provider-selection.ts';
 
-const providerMode = selectPropertiesProvider(
-  import.meta.env.VITE_ADMIN_DATA_MODE,
-  import.meta.env.PROD,
-);
-
-export const getPropertiesProviderMode = (): PropertiesProviderMode => providerMode;
+export const getPropertiesProviderMode = (): AdminDataProviderMode => adminDataProviderMode;
 
 export const propertiesService = {
   list(params: AdminPropertyListParams): Promise<PropertiesPageResult> {
-    return providerMode === 'mock' ? listMockProperties(params) : listApiProperties();
+    return adminDataProviderMode === 'mock' ? listMockProperties(params) : listApiProperties(params);
   },
   get(propertyId: string): Promise<AdministrativePropertyDetail> {
-    return providerMode === 'mock'
+    return adminDataProviderMode === 'mock'
       ? getMockProperty(propertyId)
       : getApiProperty(propertyId);
   },
-  approve(propertyId: string): Promise<AdministrativePropertyDetail> {
-    return providerMode === 'mock'
+  approve(propertyId: string, updatedAt: string): Promise<AdministrativePropertyDetail> {
+    return adminDataProviderMode === 'mock'
       ? approveMockAdministrativeProperty(propertyId)
-      : approveApiProperty(propertyId);
+      : approveApiProperty(propertyId, updatedAt);
   },
   reject(propertyId: string, reason: string): Promise<AdministrativePropertyDetail> {
-    return providerMode === 'mock'
+    return adminDataProviderMode === 'mock'
       ? rejectMockAdministrativeProperty(propertyId, reason)
       : rejectApiProperty(propertyId, reason);
   },

@@ -170,7 +170,21 @@ export function OverviewPage() {
               View all <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
-          {data.propertyReviewQueue.length === 0 ? (
+          {data.propertyReviewQueue === null ? (
+            <div className="flex min-h-52 flex-col items-center justify-center px-6 py-10 text-center">
+              <h3 className="text-sm font-semibold text-[#17211D]">
+                {statistics.pendingPropertyReviews === 0 ? 'The review queue is clear' : 'Queue details unavailable'}
+              </h3>
+              <p className="mt-1 max-w-md text-sm leading-6 text-[#68736D]">
+                {statistics.pendingPropertyReviews === 0
+                  ? 'No property submissions are currently waiting for a decision.'
+                  : 'Live overview provides the number awaiting review, but not the individual submissions.'}
+              </p>
+              <Link to="/properties?status=pending_review" className="mt-4 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#2F654D] hover:underline">
+                Browse property review queue <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : data.propertyReviewQueue.length === 0 ? (
             <EmptyState
               title="The review queue is clear"
               description="No property submissions are currently waiting for a decision."
@@ -216,7 +230,21 @@ export function OverviewPage() {
               View reports <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
-          {data.openReportsQueue.length === 0 ? (
+          {data.openReportsQueue === null ? (
+            <div className="flex min-h-52 flex-col items-center justify-center px-6 py-10 text-center">
+              <h3 className="text-sm font-semibold text-[#17211D]">
+                {statistics.openReports === 0 ? 'No open concerns' : 'Report details unavailable'}
+              </h3>
+              <p className="mt-1 max-w-md text-sm leading-6 text-[#68736D]">
+                {statistics.openReports === 0
+                  ? 'There are no reports waiting for administrator review.'
+                  : 'Live overview provides the number of open reports, but not their details.'}
+              </p>
+              <Link to="/reports?status=open" className="mt-4 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#2F654D] hover:underline">
+                Browse open reports <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : data.openReportsQueue.length === 0 ? (
             <EmptyState
               title="No open concerns"
               description="There are no reports waiting for administrator review."
@@ -236,7 +264,24 @@ export function OverviewPage() {
         </section>
       </div>
 
-      <LifecycleDistribution counts={data.propertyLifecycle} />
+      {data.propertyLifecycle ? (
+        <LifecycleDistribution counts={data.propertyLifecycle} />
+      ) : (
+        <section className="rounded-lg border border-[#DDE3DD] bg-white p-5 sm:p-6" aria-labelledby="lifecycle-heading">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8B6742]">
+            Portfolio composition
+          </p>
+          <h2 id="lifecycle-heading" className="mt-1 text-lg font-semibold tracking-tight text-[#17211D]">
+            Property lifecycle
+          </h2>
+          <p className="mt-1 text-sm text-[#68736D]">
+            Status breakdowns are not included in the live overview data.
+          </p>
+          <Link to="/properties" className="mt-3 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#2F654D] hover:underline">
+            Browse properties <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </section>
+      )}
 
       <nav
         aria-label="Workspace shortcuts"

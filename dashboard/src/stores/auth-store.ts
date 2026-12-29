@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { ApiError } from '../lib/api/api-errors.ts';
-import { setAuthUserUpdateHandler } from '../lib/api/index.ts';
+import { apiClient, refreshStoredSession, setAuthUserUpdateHandler } from '../lib/api/index.ts';
 import {
   beginNewSession,
   clearSession,
@@ -74,10 +74,12 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
   },
 
   restoreSession: () => {
-    if (get().status === 'authenticated') return Promise.resolve(true);
+    if (get().status === 'authenticated' && get().user?.role === 'admin') {
+      return Promise.resolve(true);
+    }
     if (restorationInFlight) return restorationInFlight;
     if (restorationStarted) {
-      return Promise.resolve(get().status === 'authenticated');
+      return Promise.resolve(get().status === 'authenticated' && get().user?.role === 'admin');
     }
 
     restorationStarted = true;
@@ -89,21 +91,23 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         const result = await authService.restoreSession();
         if (getTokenState().generation !== generation) return false;
 
-        if (result.status === 'not_configured') {
+        if (result.status === 'absent') {
           set({ user: null, status: 'unauthenticated' });
           return false;
         }
 
         if (result.user.role !== 'admin') {
+          clearSession(generation);
           set({
             user: null,
             status: 'unauthenticated',
+            error: null,
             accessDenied: 'This account does not have administrator access.',
           });
           return false;
         }
 
-        if (result.session && !setSession(result.session, generation)) return false;
+        if (getTokenState().generation !== generation || !getTokenState().session) return false;
         set({
           user: result.user,
           status: 'authenticated',
@@ -113,12 +117,20 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         return true;
       } catch (error) {
         if (getTokenState().generation !== generation) return false;
+        const apiError = error instanceof ApiError
+          ? error
+          : new ApiError(0, 'UNKNOWN_ERROR', 'Unable to restore authentication.');
+        if (isTerminalAuthFailure(apiError)) clearSession(generation);
+        const removed = apiError.code === 'ACCOUNT_REMOVED';
         set({
           user: null,
           status: 'unauthenticated',
-          error: error instanceof ApiError
-            ? error
-            : new ApiError(0, 'UNKNOWN_ERROR', 'Unable to restore authentication.'),
+          error: removed ? null : apiError,
+          accessDenied: removed
+            ? 'This account has been removed and can no longer access the dashboard.'
+            : apiError.code === 'FORBIDDEN'
+              ? 'This account does not have administrator access.'
+              : null,
         });
         return false;
       } finally {
@@ -130,8 +142,27 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
   },
 
   logout: async () => {
-    const accessToken = getAccessToken();
-    clearSession();
+    const state = getTokenState();
+    let accessToken = state.session?.accessToken ?? null;
+
+    // Logout requires a live access token. Refresh once when it is expired so
+    // the server can revoke the session, sharing any refresh already in flight.
+    if (
+      state.session
+      && state.session.expiresAt <= Math.floor(Date.now() / 1000) + 30
+    ) {
+      try {
+        const refreshed = await refreshStoredSession(apiClient);
+        if (getTokenState().generation === state.generation) {
+          accessToken = refreshed.accessToken;
+        }
+      } catch {
+        accessToken = getAccessToken();
+      }
+    }
+
+    const generation = getTokenState().generation;
+    clearSession(generation);
     set({
       user: null,
       status: 'unauthenticated',
@@ -140,12 +171,9 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     });
     try {
       await authService.logout(accessToken);
-    } finally {
-      set({
-        user: null,
-        status: 'unauthenticated',
-        accessDenied: null,
-      });
+    } catch {
+      // Local credentials are already discarded. A failed revocation must not
+      // restore them or leave the dashboard on a protected page.
     }
   },
 
@@ -172,15 +200,21 @@ setAuthFailureHandler((error) => {
   });
 });
 
+function isTerminalAuthFailure(error: ApiError): boolean {
+  return error.code === 'ACCOUNT_REMOVED'
+    || error.code === 'FORBIDDEN'
+    || error.code === 'INVALID_RESPONSE'
+    || error.status === 401
+    || error.status === 403;
+}
+
 setAuthUserUpdateHandler((user) => {
+  if (!user || user.role !== 'admin') return false;
+
   const state = useAuthStore.getState();
-  if (
-    state.status !== 'authenticated' ||
-    state.user?.id !== user.id ||
-    user.role !== 'admin'
-  ) {
-    return false;
-  }
+  // A logged-out dashboard must not be signed back in by a late refresh.
+  if (state.status === 'unauthenticated') return false;
+  if (state.user && state.user.id !== user.id) return false;
 
   useAuthStore.setState({ user });
   return true;

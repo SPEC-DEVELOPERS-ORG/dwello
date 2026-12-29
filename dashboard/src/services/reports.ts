@@ -1,9 +1,19 @@
 import {
-  selectPropertiesProvider,
-  type PropertiesProviderMode,
-} from './properties-provider-selection.ts';
-import { listApiReports, getApiReportsOverview, updateApiReportStatus } from './providers/api-reports.ts';
-import { listMockReports, getMockReportsOverview, updateMockReportStatus } from './providers/mock-reports.ts';
+  adminDataProviderMode,
+  type AdminDataProviderMode,
+} from './admin-data-provider-selection.ts';
+import {
+  getApiReport,
+  getApiReportsOverview,
+  listApiReports,
+  updateApiReportStatus,
+} from './providers/api-reports.ts';
+import {
+  getMockReport,
+  getMockReportsOverview,
+  listMockReports,
+  updateMockReportStatus,
+} from './providers/mock-reports.ts';
 import type {
   AdminReport,
   PaginatedResponse,
@@ -12,23 +22,21 @@ import type {
   ReportStatus,
 } from '../types/admin.ts';
 
-const providerMode = selectPropertiesProvider(
-  import.meta.env.VITE_ADMIN_DATA_MODE,
-  import.meta.env.PROD,
-);
-
-export const getReportsProviderMode = (): PropertiesProviderMode => providerMode;
+export const getReportsProviderMode = (): AdminDataProviderMode => adminDataProviderMode;
 
 export const reportsService = {
   list(params: ReportListParams): Promise<PaginatedResponse<AdminReport>> {
-    return providerMode === 'mock' ? listMockReports(params) : listApiReports(params);
+    return adminDataProviderMode === 'mock' ? listMockReports(params) : listApiReports(params);
+  },
+  get(reportId: string): Promise<AdminReport> {
+    return adminDataProviderMode === 'mock' ? getMockReport(reportId) : getApiReport(reportId);
   },
   getOverview(): Promise<ReportsOverviewCounts> {
-    return providerMode === 'mock' ? getMockReportsOverview() : getApiReportsOverview();
+    return adminDataProviderMode === 'mock' ? getMockReportsOverview() : getApiReportsOverview();
   },
-  updateStatus(reportId: string, status: ReportStatus): Promise<AdminReport> {
-    return providerMode === 'mock'
-      ? updateMockReportStatus(reportId, status)
-      : updateApiReportStatus(reportId, status);
+  updateStatus(reportId: string, status: ReportStatus, note?: string): Promise<AdminReport> {
+    return adminDataProviderMode === 'mock'
+      ? updateMockReportStatus(reportId, status, note)
+      : updateApiReportStatus(reportId, status, note);
   },
 };

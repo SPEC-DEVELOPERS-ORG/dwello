@@ -31,7 +31,7 @@ export function AppLayout() {
       <Dialog open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
         <DialogContent
           overlayClassName="bg-[#17211D]/35 lg:hidden"
-          className="inset-y-0 left-0 z-50 flex h-full w-[264px] max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-[#183A2D] p-0 shadow-2xl data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:duration-300 data-[state=closed]:duration-200 lg:hidden"
+          className="inset-y-0 left-0 z-50 flex h-full w-66 max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-[#183A2D] p-0 shadow-2xl data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:duration-300 data-[state=closed]:duration-200 lg:hidden"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             mobileNavigationTriggerRef.current?.focus();
