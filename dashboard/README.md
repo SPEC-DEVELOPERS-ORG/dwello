@@ -60,5 +60,3 @@ Available scripts:
 - **Properties** — searchable, filterable listing inventory (status, type, city via `GET /cities` in API mode) with inspection drawer and approve/reject actions.
 - **Users** — searchable, filterable user directory with detail drawer, owner verification toggle, and owned listings.
 - **Reports** — searchable, filterable reports directory with overview counts and status moderation actions.
-
-During local development, `ProtectedRoutes` includes a temporary `import.meta.env.DEV`-gated bypass until an administrator account is provisioned in the database. Production builds (`vite build`) always enforce authentication.
