@@ -1,112 +1,82 @@
-
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Link,
-} from 'react-router-dom';
-
-import { HomePage } from './pages/HomePage';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from './components/layout/PublicLayout';
 import PropertyMapPage from './features/property-map/PropertyMapPage';
+import { HERO_PHOTO, photo } from './lib/photo';
+import { HomePage } from './pages/HomePage';
+import { NoticePage } from './pages/NoticePage';
 import { PropertiesPage } from './pages/PropertiesPage';
-
-interface PlaceholderPageProps {
-  title: string;
-}
-
-function PlaceholderPage({ title }: PlaceholderPageProps) {
-  return (
-    <section className="section">
-      <h1>{title}</h1>
-      <p>This page is currently under development.</p>
-      <Link to="/">Back to Home</Link>
-    </section>
-  );
-}
-
-function NotFoundPage() {
-  return (
-    <main className="section">
-      <h1>404 - Page Not Found</h1>
-      <p>The page you're looking for doesn't exist.</p>
-      <Link to="/">Return Home</Link>
-    </main>
-  );
-}
+import { PropertyDetailsPage } from './pages/PropertyDetailsPage';
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public layout */}
         <Route element={<PublicLayout />}>
-          {/* Homepage */}
-          <Route
-            path="/"
-            element={<HomePage />}
-          />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/properties" element={<PropertiesPage />} />
+          <Route path="/properties/:id" element={<PropertyDetailsPage />} />
+          <Route path="/explore-map" element={<PropertyMapPage />} />
 
-          {/* Property pages */}
-          <Route
-            path="/properties"
-           element={<PropertiesPage />}
-          />
-
-          <Route
-            path="/properties/:id"
-            element={
-              <PlaceholderPage title="Property Details" />
-            }
-          />
-
-          {/* Explore Map */}
-          <Route
-            path="/explore-map"
-            element={<PropertyMapPage />}
-          />
-
-          {/* Landlord pages */}
+          {/* Pages still being built */}
           <Route
             path="/landlord/properties/new"
             element={
-              <PlaceholderPage title="List Your Property" />
+              <NoticePage title="Listing opens soon">
+                <p>Owners will add photos, a price and the details of their home here. This page is still being built.</p>
+              </NoticePage>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <NoticePage title="Log in opens soon">
+                <p>This page is still being built. You can look through every home without an account.</p>
+              </NoticePage>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <NoticePage title="Sign up opens soon">
+                <p>This page is still being built. You can look through every home without an account.</p>
+              </NoticePage>
+            }
+          />
+          <Route
+            path="/about"
+            element={
+              <NoticePage title="A clearer way to rent in Jimma" image={photo(HERO_PHOTO, 1600)}>
+                <p>Dwello brings homes for rent together in one place, with photos, a monthly price and three checks: the owner’s identity, the ownership, and the listing’s details.</p>
+                <p>We’re starting with Jimma.</p>
+              </NoticePage>
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <NoticePage title="Contact details are on the way">
+                <p>This page is still being built.</p>
+              </NoticePage>
+            }
+          />
+          <Route
+            path="/help"
+            element={
+              <NoticePage title="Help center opens soon">
+                <p>This page is still being built.</p>
+              </NoticePage>
             }
           />
 
-          {/* Authentication pages */}
           <Route
-            path="/login"
-            element={<PlaceholderPage title="Log In" />}
-          />
-
-          <Route
-            path="/register"
-            element={<PlaceholderPage title="Sign Up" />}
-          />
-
-          {/* Information pages */}
-          <Route
-            path="/about"
-            element={<PlaceholderPage title="About Us" />}
-          />
-
-          <Route
-            path="/contact"
-            element={<PlaceholderPage title="Contact Us" />}
-          />
-
-          <Route
-            path="/help"
-            element={<PlaceholderPage title="Help Center" />}
+            path="*"
+            element={
+              <NoticePage title="There’s no page at this address">
+                <p>Check the link, or start again from the homes.</p>
+              </NoticePage>
+            }
           />
         </Route>
-
-        {/* Not found */}
-        <Route
-          path="*"
-          element={<NotFoundPage />}
-        />
       </Routes>
     </BrowserRouter>
   );

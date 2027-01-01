@@ -19,6 +19,10 @@ import PropertyMap, {
   makeMapProperties,
 } from './PropertyMap';
 
+import { Icon } from '../../components/Icon';
+import { formatETB, plural } from '../../lib/format';
+import { photo } from '../../lib/photo';
+
 import { jimmaCenter } from './demoLocations';
 
 import './property-map.css';
@@ -42,13 +46,6 @@ const defaultFilters: SearchFilters = {
   bathrooms: '',
   propertyType: '',
 };
-
-const etb = (value: number) =>
-  new Intl.NumberFormat('en-ET', {
-    style: 'currency',
-    currency: 'ETB',
-    maximumFractionDigits: 0,
-  }).format(value);
 
 function matchesLocation(
   property: Property,
@@ -92,11 +89,14 @@ export default function PropertyMapPage() {
     zoom: number;
   }>({
     center: jimmaCenter,
-    zoom: 13,
+    zoom: 14,
   });
 
   const [userLocation, setUserLocation] =
     useState<[number, number] | null>(null);
+
+  // On phones the filters stay folded away until asked for.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [notice, setNotice] = useState('');
 
@@ -220,6 +220,7 @@ export default function PropertyMapPage() {
     }
 
     setAppliedFilters({ ...filters });
+    setFiltersOpen(false);
     setSelectedId(null);
     setNotice('');
   }
@@ -230,7 +231,7 @@ export default function PropertyMapPage() {
     setSelectedId(null);
     setTarget({
       center: jimmaCenter,
-      zoom: 13,
+      zoom: 14,
     });
     setNotice('');
   }
@@ -360,27 +361,14 @@ export default function PropertyMapPage() {
 
   return (
     <section className="property-map-page">
-      {/* Page heading */}
-      <header className="property-map-heading">
-        <div>
-          <span className="eyebrow">Explore Jimma</span>
+      <title>Map of homes in Jimma | Dwello</title>
 
-          <h1>Find your place on the map</h1>
-
-          <p>
-            Explore homes across Jimma City, Oromia, Ethiopia.
-          </p>
-        </div>
-
-        <Link className="map-back-link" to="/properties">
-          Browse all properties
-          <span aria-hidden="true">→</span>
-        </Link>
-      </header>
+      <h1 className="visually-hidden">Map of homes to rent in Jimma</h1>
 
       {/* Filters */}
       <form
-        className="map-filter-form"
+        id="map-filters"
+        className={`map-filter-form ${filtersOpen ? 'is-open' : ''}`}
         onSubmit={applyFilters}
       >
         <label className="map-filter-location">
@@ -522,24 +510,11 @@ export default function PropertyMapPage() {
         </div>
       </form>
 
-      {/* Results summary */}
-      <div className="map-results-summary">
-        <strong>
-          {visibleProperties.length}{' '}
-          {visibleProperties.length === 1 ? 'home' : 'homes'} found
-        </strong>
-
-        <span>
-          {mapProperties.length} shown on map.
-          Locations are approximate demo coordinates.
-        </span>
-      </div>
-
       {/* Mobile map/list toggle */}
       <div
         className="map-view-toggle"
         role="group"
-        aria-label="Choose map or list view"
+        aria-label="Map view and filters"
       >
         <button
           type="button"
@@ -557,6 +532,15 @@ export default function PropertyMapPage() {
           onClick={() => setView('list')}
         >
           List ({visibleProperties.length})
+        </button>
+
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="map-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          Filters
         </button>
       </div>
 
@@ -579,7 +563,7 @@ export default function PropertyMapPage() {
               aria-label="Find my location"
               title="Find my location"
             >
-              ◎
+              <Icon name="locate" />
             </button>
 
             <button
@@ -597,7 +581,7 @@ export default function PropertyMapPage() {
                   : 'Fullscreen'
               }
             >
-              {isFullscreen ? '⤢' : '⛶'}
+              <Icon name={isFullscreen ? 'shrink' : 'expand'} />
             </button>
           </div>
 
@@ -626,7 +610,7 @@ export default function PropertyMapPage() {
 
           {!tilesLoaded && !tileError && (
             <div className="map-loading-banner" role="status">
-              Loading Jimma map…
+              Loading the map…
             </div>
           )}
 
@@ -653,23 +637,18 @@ export default function PropertyMapPage() {
           aria-label="Property listings"
         >
           <div className="map-listing-heading">
-            <div>
-              <strong>Homes in Jimma</strong>
-              <span>Rental listings</span>
-            </div>
-
-            <span>{visibleProperties.length} results</span>
+            <h2 role="status">
+              {plural(visibleProperties.length, 'home')} in Jimma
+            </h2>
+            <p>Map positions are approximate, for this demo.</p>
           </div>
 
           {appliedFilters.listingType === 'sale' ? (
             <div className="map-empty-state">
-              <span className="map-empty-icon">⌂</span>
-
               <strong>No sale listings yet</strong>
 
               <p>
-                Dwello's available property records currently
-                contain rentals only.
+                Every home on Dwello is for rent at the moment.
               </p>
 
               <button
@@ -688,8 +667,6 @@ export default function PropertyMapPage() {
             </div>
           ) : visibleProperties.length === 0 ? (
             <div className="map-empty-state">
-              <span className="map-empty-icon">⌕</span>
-
               <strong>No homes match these filters</strong>
 
               <p>
@@ -736,15 +713,15 @@ export default function PropertyMapPage() {
                       aria-pressed={selected}
                     >
                       <img
-                        src={property.image}
+                        src={photo(property.image, 320)}
                         alt=""
                         loading="lazy"
                       />
 
                       <span className="map-listing-card__content">
                         <span className="map-listing-card__price">
-                          {etb(property.price)}
-                          <small> / month</small>
+                          {formatETB(property.price)}
+                          <small> a month</small>
                         </span>
 
                         <strong>{property.title}</strong>
@@ -754,23 +731,16 @@ export default function PropertyMapPage() {
                         </span>
 
                         <span className="map-listing-card__facts">
-                          {property.bedrooms} bd
-                          <i />
-                          {property.bathrooms} ba
-                          <i />
+                          {plural(property.bedrooms, 'bed')},{' '}
+                          {plural(property.bathrooms, 'bath')},{' '}
                           {property.type}
                         </span>
 
-                        <span className="map-listing-card__availability">
-                          <i />
-                          Contact to confirm availability
-                        </span>
-
-                        <span className="map-listing-card__demo">
-                          {hasMapLocation
-                            ? 'Approximate demo location'
-                            : 'Map location unavailable'}
-                        </span>
+                        {!hasMapLocation && (
+                          <span className="map-listing-card__facts">
+                            Not on the map yet
+                          </span>
+                        )}
                       </span>
                     </button>
 
@@ -780,7 +750,6 @@ export default function PropertyMapPage() {
                       aria-label={`View ${property.title} listing`}
                     >
                       View details
-                      <span aria-hidden="true">→</span>
                     </Link>
                   </li>
                 );

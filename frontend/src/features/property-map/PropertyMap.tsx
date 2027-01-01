@@ -19,14 +19,9 @@ import { Link } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 
 import type { Property } from '../../services/mocks/properties';
+import { formatETB } from '../../lib/format';
+import { photo } from '../../lib/photo';
 import { getDemoLocation, jimmaCenter } from './demoLocations';
-
-const etb = (value: number) =>
-  new Intl.NumberFormat('en-ET', {
-    style: 'currency',
-    currency: 'ETB',
-    maximumFractionDigits: 0,
-  }).format(value);
 
 function priceLabel(value: number) {
   return `ETB ${new Intl.NumberFormat('en', {
@@ -136,7 +131,7 @@ export default function PropertyMap({
   return (
     <MapContainer
       center={jimmaCenter}
-      zoom={13}
+      zoom={14}
       scrollWheelZoom
       className="property-map-canvas"
       aria-label="Interactive property map of Jimma City, Ethiopia"
@@ -179,16 +174,16 @@ export default function PropertyMap({
                 markerRefs.current.delete(property.id);
               }
             }}
-            title={`${etb(property.price)} per month · ${property.title}`}
+            title={`${formatETB(property.price)} a month, ${property.title}`}
           >
             <Popup>
               <article className="map-preview">
-                <img src={property.image} alt="" />
+                <img src={photo(property.image, 480)} alt="" />
 
                 <div className="map-preview__body">
                   <strong>
-                    {etb(property.price)}
-                    <small> / month</small>
+                    {formatETB(property.price)}
+                    <small> a month</small>
                   </strong>
 
                   <span>{property.title}</span>
@@ -198,11 +193,11 @@ export default function PropertyMap({
                   </span>
 
                   <span className="map-preview__notice">
-                    Approximate demo location, not the exact property address.
+                    Approximate position, not the exact address.
                   </span>
 
                   <Link to={`/properties/${property.id}`}>
-                    View listing <span aria-hidden="true">→</span>
+                    View details
                   </Link>
                 </div>
               </article>
