@@ -1,49 +1,54 @@
-
-import { Link, Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from '../Logo';
 import { PublicNav } from './PublicNav';
 
 export function PublicLayout() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <>
+      <a className="skip-link" href="#content">Skip to content</a>
       <PublicNav />
 
-      <main>
+      <main id="content" tabIndex={-1}>
         <Outlet />
       </main>
 
       <footer className="footer">
         <div className="footer-grid">
-          <div>
+          <div className="footer-brand">
             <Logo inverse />
             <p>Find a place that feels like home in Jimma.</p>
           </div>
 
-          <div>
-            <strong>Explore</strong>
-            <Link to="/properties">Properties</Link>
+          <nav aria-label="Homes">
+            <h2>Homes</h2>
+            <Link to="/properties">All homes</Link>
             <Link to="/properties?type=Apartment">Apartments</Link>
-            <Link to="/properties?type=Villa">Houses & villas</Link>
-          </div>
+            <Link to="/properties?type=Villa">Villas</Link>
+            <Link to="/explore-map">Map of Jimma</Link>
+          </nav>
 
-          <div>
-            <strong>For owners</strong>
-            <Link to="/landlord/properties/new">List a property</Link>
-          </div>
+          <nav aria-label="For owners">
+            <h2>For owners</h2>
+            <Link to="/landlord/properties/new">List your property</Link>
+          </nav>
 
-          <div>
-            <strong>Dwello</strong>
-            <Link to="/about">About</Link>
+          <nav aria-label="Dwello">
+            <h2>Dwello</h2>
+            <Link to="/about">About us</Link>
             <Link to="/contact">Contact</Link>
             <Link to="/help">Help center</Link>
-            <Link to="/login">Sign in</Link>
-          </div>
+            <Link to="/login">Log in</Link>
+          </nav>
         </div>
 
-        <div className="footer-bottom">
-          <span>© 2026 Dwello</span>
-          <span>Privacy · Terms · Accessibility</span>
-        </div>
+        <p className="footer-bottom">© {new Date().getFullYear()} Dwello</p>
       </footer>
     </>
   );

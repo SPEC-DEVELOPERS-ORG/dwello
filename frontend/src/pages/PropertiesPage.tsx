@@ -1,302 +1,172 @@
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
+import { Icon } from '../components/Icon';
+import { PropertyCard } from '../components/PropertyCard';
+import { propertyTypes } from '../lib/catalog';
+import { plural } from '../lib/format';
+import { properties } from '../services/mocks/properties';
 
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { properties } from "../services/mocks/properties";
-import { EmptyState } from "../components/EmptyState";
-import { PropertyCard } from "../components/PropertyCard";
+const PAGE_SIZE = 6;
 
-type SortOption = "recommended" | "low" | "high";
-type PriceRange = "" | "under30" | "30to50" | "above50";
+const priceRanges: Record<string, (price: number) => boolean> = {
+  under30: (price) => price < 30000,
+  '30to50': (price) => price >= 30000 && price <= 50000,
+  above50: (price) => price > 50000,
+};
 
 export function PropertiesPage() {
+  // The address bar holds every filter, so a search can be shared or returned to.
   const [searchParams, setSearchParams] = useSearchParams();
+  const get = (key: string) => searchParams.get(key) ?? '';
 
-  const [type, setType] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
-  const [priceRange, setPriceRange] = useState<PriceRange>("");
-  const [sort, setSort] = useState<SortOption>("recommended");
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
-  const [page, setPage] = useState(1);
+  const query = get('q');
+  const type = get('type');
+  const bedrooms = get('bedrooms');
+  const priceRange = get('price');
+  const sort = get('sort');
 
-  const pageSize = 4;
+  const set = (key: string, value: string) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        if (key !== 'page') next.delete('page');
+        return next;
+      },
+      { replace: key !== 'page' }
+    );
 
-  // Synchronize search query with URL
-  useEffect(() => {
-    const params = new URLSearchParams(searchParams);
-
-    if (query.trim()) {
-      params.set("q", query.trim());
-    } else {
-      params.delete("q");
-    }
-
-    if (params.toString() !== searchParams.toString()) {
-      setSearchParams(params, { replace: true });
-    }
-  }, [query, searchParams, setSearchParams]);
-
-  // Filter and sort properties
   const visible = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const words = query.trim().toLowerCase();
+    const inRange = priceRanges[priceRange];
 
-    let result = properties.filter((property) => {
-      const matchesType =
-        !type || property.type === type;
+    const result = properties.filter(
+      (property) =>
+        (!type || property.type === type) &&
+        (!bedrooms || property.bedrooms >= Number(bedrooms)) &&
+        (!words || `${property.title} ${property.location}`.toLowerCase().includes(words)) &&
+        (!inRange || inRange(property.price))
+    );
 
-      const matchesBedrooms =
-        !bedrooms || property.bedrooms >= Number(bedrooms);
-
-      const matchesQuery =
-        !normalizedQuery ||
-        `${property.title} ${property.location}`
-          .toLowerCase()
-          .includes(normalizedQuery);
-
-      const matchesPrice =
-        priceRange === "" ||
-        (priceRange === "under30" && property.price < 30000) ||
-        (priceRange === "30to50" &&
-          property.price >= 30000 &&
-          property.price <= 50000) ||
-        (priceRange === "above50" && property.price > 50000);
-
-      return (
-        matchesType &&
-        matchesBedrooms &&
-        matchesQuery &&
-        matchesPrice
-      );
-    });
-
-    if (sort === "low") {
-      result = [...result].sort((a, b) => a.price - b.price);
-    }
-
-    if (sort === "high") {
-      result = [...result].sort((a, b) => b.price - a.price);
-    }
-
+    if (sort === 'low') result.sort((a, b) => a.price - b.price);
+    if (sort === 'high') result.sort((a, b) => b.price - a.price);
     return result;
   }, [type, bedrooms, priceRange, sort, query]);
 
-  // Pagination calculations
-  const pageCount = Math.max(
-    1,
-    Math.ceil(visible.length / pageSize)
-  );
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Math.trunc(Number(get('page'))) || 1));
+  const paged = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filtered = Boolean(query || type || bedrooms || priceRange);
 
-  const paged = visible.slice(
-    (page - 1) * pageSize,
-    page * pageSize
-  );
-
-  const start = visible.length
-    ? (page - 1) * pageSize + 1
-    : 0;
-
-  const end = Math.min(page * pageSize, visible.length);
-
-  // Reset pagination when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [type, bedrooms, priceRange, sort, query]);
-
-  // Clear all filters
-  const clearFilters = () => {
-    setType("");
-    setBedrooms("");
-    setPriceRange("");
-    setSort("recommended");
-    setQuery("");
-    setPage(1);
+  const goTo = (next: number) => {
+    set('page', next > 1 ? String(next) : '');
+    window.scrollTo(0, 0);
   };
 
   return (
-    <div className="search-page">
-      {/* Filters sidebar */}
-      <aside className="filter-panel">
-        <div className="filter-header">
-          <h2>Filters</h2>
+    <div className="section listings">
+      <title>Homes to rent in Jimma | Dwello</title>
 
-          <button
-            type="button"
-            className="clear-filters"
-            onClick={clearFilters}
-            disabled={
-              !type &&
-              !bedrooms &&
-              !priceRange &&
-              !query &&
-              sort === "recommended"
-            }
-          >
-            Clear all
-          </button>
-        </div>
+      <div className="section-heading">
+        <h1>Homes to rent in Jimma</h1>
+        <Link className="text-link" to="/explore-map">See them on the map</Link>
+      </div>
 
-        <label>
-          Search
+      <form className="filters" role="search" onSubmit={(event) => event.preventDefault()}>
+        <label className="filter-search">
+          <span>Search</span>
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Location or title"
-            aria-label="Search properties by location or title"
+            onChange={(event) => set('q', event.target.value)}
+            placeholder="Neighborhood or title"
           />
         </label>
 
         <label>
-          Property type
-          <select
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="">All types</option>
-            <option value="Apartment">Apartment</option>
-            <option value="Studio">Studio</option>
-            <option value="Villa">Villa</option>
-            <option value="Shared room">Shared room</option>
+          <span>Type of home</span>
+          <select value={type} onChange={(event) => set('type', event.target.value)}>
+            <option value="">Any type</option>
+            {propertyTypes.map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
 
         <label>
-          Bedrooms
-          <select
-            value={bedrooms}
-            onChange={(event) => setBedrooms(event.target.value)}
-          >
-            <option value="">Any</option>
-            <option value="1">1+</option>
-            <option value="2">2+</option>
-            <option value="3">3+</option>
-            <option value="4">4+</option>
+          <span>Bedrooms</span>
+          <select value={bedrooms} onChange={(event) => set('bedrooms', event.target.value)}>
+            <option value="">Any number</option>
+            {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count} or more</option>)}
           </select>
         </label>
 
         <label>
-          Monthly price range
-          <select
-            value={priceRange}
-            onChange={(event) =>
-              setPriceRange(event.target.value as PriceRange)
-            }
-          >
+          <span>Monthly price</span>
+          <select value={priceRange} onChange={(event) => set('price', event.target.value)}>
             <option value="">Any price</option>
             <option value="under30">Under ETB 30,000</option>
-            <option value="30to50">ETB 30,000 – 50,000</option>
-            <option value="above50">ETB 50,000+</option>
+            <option value="30to50">ETB 30,000 to 50,000</option>
+            <option value="above50">Over ETB 50,000</option>
           </select>
         </label>
-      </aside>
 
-      {/* Property results */}
-      <section className="results">
-        <div className="results-header">
-          <div>
-            <span className="eyebrow">Rental properties</span>
-            <h1>{visible.length} homes available</h1>
-          </div>
+        <label>
+          <span>Sort by</span>
+          <select value={sort} onChange={(event) => set('sort', event.target.value)}>
+            <option value="">Recommended</option>
+            <option value="low">Lowest price</option>
+            <option value="high">Highest price</option>
+          </select>
+        </label>
+      </form>
 
-          <div className="results-actions">
-            <Link
-              className="button button-outline"
-              to="/explore-map"
-            >
-              Explore map
-            </Link>
-
-            <label>
-              Sort
-              <select
-                value={sort}
-                onChange={(event) =>
-                  setSort(event.target.value as SortOption)
-                }
-              >
-                <option value="recommended">Recommended</option>
-                <option value="low">Price: low to high</option>
-                <option value="high">Price: high to low</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        {visible.length > 0 ? (
-          <>
-            <div className="property-grid results-grid">
-              {paged.map((property) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                />
-              ))}
-            </div>
-
-            {/* Pagination */}
-            <div
-              className="pagination"
-              aria-label="Property pagination"
-            >
-              <span className="pagination-range">
-                Showing {start}-{end} of {visible.length} properties
-              </span>
-
-              <div className="pagination-controls">
-                <button
-                  type="button"
-                  disabled={page === 1}
-                  onClick={() =>
-                    setPage((current) =>
-                      Math.max(1, current - 1)
-                    )
-                  }
-                  aria-label="Previous page"
-                >
-                  ‹ <span>Previous</span>
-                </button>
-
-                {Array.from(
-                  { length: pageCount },
-                  (_, index) => index + 1
-                ).map((pageNumber) => (
-                  <button
-                    type="button"
-                    key={pageNumber}
-                    className={
-                      page === pageNumber ? "active" : ""
-                    }
-                    aria-current={
-                      page === pageNumber ? "page" : undefined
-                    }
-                    aria-label={`Go to page ${pageNumber}`}
-                    onClick={() => setPage(pageNumber)}
-                  >
-                    {pageNumber}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  disabled={page === pageCount}
-                  onClick={() =>
-                    setPage((current) =>
-                      Math.min(pageCount, current + 1)
-                    )
-                  }
-                  aria-label="Next page"
-                >
-                  <span>Next</span> ›
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <EmptyState
-            title="No properties match"
-            text="Try clearing one or more filters."
-          />
+      <div className="results-line">
+        <p role="status">
+          {visible.length > PAGE_SIZE
+            ? `${(page - 1) * PAGE_SIZE + 1} to ${Math.min(page * PAGE_SIZE, visible.length)} of ${visible.length} homes`
+            : `${plural(visible.length, 'home')}${filtered ? ' found' : ''}`}
+        </p>
+        {filtered && (
+          <button type="button" className="text-link" onClick={() => setSearchParams({}, { replace: true })}>
+            Clear filters
+          </button>
         )}
-      </section>
+      </div>
+
+      {visible.length > 0 ? (
+        <div className="property-grid">
+          {paged.map((property) => <PropertyCard key={property.id} property={property} />)}
+        </div>
+      ) : (
+        <EmptyState title="No homes match these filters" text="Try another neighborhood, or clear the filters to see every home.">
+          <button type="button" className="button button-primary" onClick={() => setSearchParams({}, { replace: true })}>
+            Clear filters
+          </button>
+        </EmptyState>
+      )}
+
+      {pageCount > 1 && (
+        <nav className="pagination" aria-label="Pages of homes">
+          <button type="button" disabled={page === 1} onClick={() => goTo(page - 1)} aria-label="Previous page">
+            <Icon name="previous" />
+          </button>
+          {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+            <button
+              type="button"
+              key={number}
+              aria-current={page === number ? 'page' : undefined}
+              aria-label={`Page ${number}`}
+              onClick={() => goTo(number)}
+            >
+              {number}
+            </button>
+          ))}
+          <button type="button" disabled={page === pageCount} onClick={() => goTo(page + 1)} aria-label="Next page">
+            <Icon name="next" />
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
